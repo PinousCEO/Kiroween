@@ -8,3 +8,6 @@
 /Art/dl/
 /Art/blender-*-windows-*/
 /Builds/Windows/UserData/
+/Builds/Windows/BlackGate_Data/
+/Builds/Windows/MonoBleedingEdge/
+/Builds/Quest/*.apk

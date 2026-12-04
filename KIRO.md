@@ -2,7 +2,17 @@
 
 이 저장소에 설정한 Kiro 작업은 **첫 주문이 손에서 모니터를 넘어갈 때, 플레이어가 빛의 이동과 적중 지점을 놓치지 않는지 확인하고 수정하는 것**이다. 게임을 편집하는 세션과 최종 화면을 따로 보는 읽기 전용 리뷰어를 사용할 수 있다.
 
-## 이 PC에서 시작
+## Kiro IDE에서 시작
+
+이 PC에는 Windows 사용자용 **Kiro IDE 1.4.154**가 설치돼 있다. 시작 메뉴의 바로가기와 AWS Kiro 서명을 확인했다. 새 PowerShell에서 `kiro "$([Environment]::GetFolderPath('MyDocuments'))\GitHub\Kiroween"`으로 프로젝트를 직접 열 수도 있다. [공식 IDE 사용 안내](https://kiro.dev/docs/ide/setup/)
+
+1. Windows 시작 메뉴에서 **Kiro**를 열고 본인 계정으로 로그인한다. **File → Open Folder**에서 `Documents\GitHub\Kiroween`을 선택한다. 왼쪽 파일 목록에 `.kiro`와 `BlackGate`가 함께 보이는 위치다. [공식 설치](https://kiro.dev/docs/getting-started/installation/) · [프로젝트 열기](https://kiro.dev/docs/getting-started/first-project/)
+2. [초반 안뜰과 현재 안뜰의 비교](QA/LanternGarden/court-comparison.jpg), [최종 Windows 전투 컷](Art/References/GhostHouse-05/courtyard-wave.jpg)을 연다. 두 이미지를 Kiro 채팅에 첨부하면 어느 구도와 색을 유지할지 같은 화면을 보면서 요청할 수 있다.
+3. **Kiro → Specs → lantern-court**에서 `tasks.md`의 **1번**을 연다. 아래 ‘첫 세션에서 할 일’의 요청을 넣는다. 수정한 파일은 에디터의 변경 비교에서 보고, 새 캡처를 같은 카메라의 이전 컷과 나란히 확인한다. [Kiro Specs](https://kiro.dev/docs/specs/)
+
+로컬 PC로 다른 게임을 하는 동안에는 Kiro Web에서 GitHub 저장소의 코드 검토·스펙 편집을 맡길 수도 있다. 웹 세션은 원격 복제본을 사용한다. 로컬 Unity 빌드와 실제 Quest의 손 추적·모니터 정합은 이 PC에서 확인한다. [클라우드 세션 사용법](https://kiro.dev/docs/cloud-sessions/)
+
+## 터미널에서 같은 프로젝트 열기
 
 새 PowerShell에서 아래 세 줄을 실행한다. 첫 로그인 때 브라우저의 계정 선택과 승인은 본인이 한다. Google 계정을 쓰려면 `github` 대신 `google`을 선택한다. 이미 로그인했다면 두 번째 줄을 건너뛴다. CLI는 이 폴더를 작업공간으로 인식한다. [공식 로그인 안내](https://kiro.dev/docs/getting-started/authentication/)
 
@@ -12,13 +22,13 @@ kiro-cli login --social github --use-device-flow
 kiro-cli --v3
 ```
 
-이 PC에는 AWS 서명과 공식 SHA-256을 확인한 Windows용 Kiro CLI 3.8.2가 설치돼 있다. 이미 열려 있던 셸에서 `kiro-cli`를 찾지 못하면 새 PowerShell을 열거나 `& "$env:LOCALAPPDATA\Kiro-Cli\kiro-cli.exe" --version`으로 확인한다. 다른 PC는 공식 다운로드의 Windows CLI를 사용한다. 편집기에서 보려면 Kiro IDE의 **File → Open Folder**에서 `.kiro`와 `BlackGate`가 함께 있는 저장소 맨 위 폴더를 연다. [설치](https://kiro.dev/docs/getting-started/installation/) · [폴더 열기](https://kiro.dev/docs/getting-started/first-project/)
+이 PC에는 AWS 서명과 공식 SHA-256을 확인한 Windows용 Kiro CLI 3.8.2가 설치돼 있다. 이미 열려 있던 셸에서 `kiro-cli`를 찾지 못하면 새 PowerShell을 열거나 `& "$env:LOCALAPPDATA\Kiro-Cli\kiro-cli.exe" --version`으로 확인한다. 다른 PC는 공식 다운로드의 Windows CLI를 사용한다. [설치](https://kiro.dev/docs/getting-started/installation/) · [폴더 열기](https://kiro.dev/docs/getting-started/first-project/)
 
 로그인 후 같은 폴더에서 `kiro-cli agent validate --path .kiro/agents/court-reviewer.json`으로 리뷰어 설정을 확인하고 `kiro-cli agent list`에서 **court-reviewer**를 찾을 수 있다. 이 PC에서는 로그인 전 두 명령 모두 계정 인증 단계에서 멈추는 것을 확인했다.
 
 ## 첫 세션에서 할 일
 
-채팅에 `/spec`을 입력해 `lantern-court`를 선택한다. 처음 이 저장소를 신뢰할지 물으면 루트 경로와 훅의 명령을 확인한다. 첫 작업으로 아래 문장을 그대로 넣을 수 있다. [작업 목록](.kiro/specs/lantern-court/tasks.md) · [Kiro Specs](https://kiro.dev/docs/specs/)
+IDE에서는 위 Specs 목록을 사용하고, CLI에서는 채팅에 `/spec`을 입력해 `lantern-court`를 선택한다. 처음 이 저장소를 신뢰할지 물으면 루트 경로와 훅의 명령을 확인한다. 첫 작업으로 아래 문장을 그대로 넣을 수 있다. [작업 목록](.kiro/specs/lantern-court/tasks.md) · [Kiro Specs](https://kiro.dev/docs/specs/)
 
 > lantern-court의 1번 작업을 진행해 줘. 기존 돌다리와 아치가 보이는 원본, 이번 Windows 빌드의 첫 웨이브와 첫 주문을 같은 구도에서 비교해. 유령의 눈이나 첫 주문이 배경과 실제로 섞이는 구간을 찾아서, 원인이 되는 조명 또는 셰이더만 고쳐 줘. 방에 배경이 생기지 않는지도 확인해. 직접 본 프레임·변경 파일·검사 결과를 보여 줘. 내가 다른 게임을 하는 동안은 화면을 띄우지 말고 기존 캡처와 가벼운 검사부터 써 줘.
 
@@ -38,4 +48,4 @@ kiro-cli --v3
 
 ## 해커톤에서 Kiro 사용을 설명할 때
 
-인수인계 당시 Codex가 이 설정·스펙·검수 스크립트를 썼고 Kiro CLI 설치·버전 실행 및 Python 검사를 확인했다. 그 시점에는 Kiro 사용자 로그인이 필요했다. 이후 실제 Kiro 세션에서 처리한 작업마다 **사용한 기능, 발견한 문제, 실제 수정 커밋, 재현 가능한 검사나 화면**을 연결해 발표 자료에 남긴다. 예전 Yonder에서 가져온 모니터 보정이나 통신 코드는 [개발 기록](구현계획.md)과 구분한다. 대회는 CLI 사용을 허용하며 루트 `.kiro`, 실제 활용에 관한 설명과 기존 코드 공개를 요구한다. [2026 공식 규정](https://kiroween.devpost.com/rules)
+인수인계 당시 Codex가 이 설정·스펙·검수 스크립트를 썼고 Kiro IDE 및 CLI를 설치했다. IDE는 사용자용 설치 등록·서명·시작 메뉴 바로가기를, CLI는 버전 실행을 확인했고 Python 검수도 수행했다. 그 시점에는 Kiro 사용자 로그인이 필요했다. 이후 실제 Kiro 세션에서 처리한 작업마다 **사용한 기능, 발견한 문제, 실제 수정 커밋, 재현 가능한 검사나 화면**을 연결해 발표 자료에 남긴다. 예전 Yonder에서 가져온 모니터 보정이나 통신 코드는 [개발 기록](구현계획.md)과 구분한다. 대회는 CLI 사용을 허용하며 루트 `.kiro`, 실제 활용에 관한 설명과 기존 코드 공개를 요구한다. [2026 공식 규정](https://kiroween.devpost.com/rules)

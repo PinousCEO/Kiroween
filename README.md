@@ -2,7 +2,7 @@
 
 기본 게임은 실제 모니터를 마법 전투의 경계로 사용하는 할로윈 MR 로그라이크입니다. 매 런에서 무작위로 제시한 카드 세 장 중 한 장을 고릅니다. 손을 들어 짧게 뻗으면 손바닥에서 출발한 주문이 모니터 안으로 넘어가 유령, 잭오랜턴, 모자 쓴 망령을 맞힙니다.
 
-[게임 흐름 20초 보기](QA/LanternGarden/windows-run.mp4) · [원래 안뜰과 새 조명 비교](QA/LanternGarden/court-comparison.jpg)
+[게임 흐름 20초 보기](QA/LanternGarden/windows-run.mp4) · [원래 안뜰과 새 조명 비교](QA/LanternGarden/court-comparison.jpg) · [Kiro IDE에서 이어서 만들기](KIRO.md)
 
 - 엔진: Unity 6000.3.13f1 / URP 17.3 (Forward+) / OpenXR + Meta OpenXR / AR Foundation
 - Unity 프로젝트: `BlackGate/`, 게임 코드: `BlackGate/Assets/BlackGate/`
@@ -14,7 +14,7 @@
 - [유령의 집 시작 화면과 방 안 동선 · 9초 영상](Art/References/GhostHouse-05/title-visitors.mp4)에서 왼쪽은 모니터, 오른쪽은 실제 게임 좌표를 위에서 본 모습입니다. [선택한 05번 타이틀](Art/References/GhostHouse-05/title-source.png)
 - 첫 주문 세 장이 모니터에서 방으로 넘어오는 경로는 [카드 비행 시안](Art/References/MoonCourt/opening.html)에서 구간별로 볼 수 있습니다. [검수 기록](QA/roguelike-audit.md)
 - **실제 Quest에서는 아직 한 번도 실행하지 않았습니다.** 확인된 것/안 된 것은 [구현계획.md](구현계획.md) 4장
-- [Kiro로 이어서 개발하기](KIRO.md) · [실행 및 검수 기록](QA/roguelike-audit.md) · [에셋 출처](ASSETS.md)
+- [실행 및 검수 기록](QA/roguelike-audit.md) · [에셋 출처](ASSETS.md)
 
 ## 1. 바로 실행
 
