@@ -31,6 +31,8 @@ namespace BlackGate
         public bool fingerValid, selectRayValid;
         public Vector3 selectOrigin, selectDirection;
         public int selectSerial, castSerial, recallSerial, spellSwitchSerial;
+        public bool reportsArenaReady;
+        public int readyArenaSeed;
         // One sequence per physical press. Its release pose survives dropped UDP samples.
         public int gripSequence;
         public GripPhase gripPhase;

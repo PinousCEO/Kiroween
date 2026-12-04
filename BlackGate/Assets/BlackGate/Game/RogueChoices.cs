@@ -7,7 +7,8 @@ namespace BlackGate
     {
         VisualElement spellbook, battleStrip, draftSheet, battleFooter, hpFill, manaFill, bossFill, bossBar, endSheet;
         Label battleWave, battleCount, battleHearts, battleMana, castHint, recallHint, switchHint, battleAction;
-        Label draftTitle, draftInput, endTitle, endScore, endInput;
+        Label draftTitle, draftInput, endTitle, endStage, endKills, endReturns, endDodges, endBook, endCharms, endInput, openingHint;
+        RogueRun printedResult;
         readonly DraftCard[] offers = new DraftCard[3];
         int lastMana = -1, lastMaxMana = -1, lastHearts = -1, lastMaxHearts = -1;
 
@@ -23,6 +24,8 @@ namespace BlackGate
         {
             spellbook = El(root, "rg-overlay");
             spellbook.pickingMode = PickingMode.Ignore;
+            openingHint=Text(spellbook,"","portal-prompt");
+            openingHint.pickingMode=PickingMode.Ignore;
             battleStrip = El(spellbook, "rg-header");
             var vitality = El(battleStrip, "rg-vitals");
             var hp = El(vitality, "rg-gauge");
@@ -64,8 +67,21 @@ namespace BlackGate
             }
             draftInput = Text(draftSheet, "", "rg-draft-input");
             endSheet = El(spellbook, "rg-end");
+            endStage = Text(endSheet, "", "rg-end-stage");
             endTitle = Text(endSheet, "", "rg-title");
-            endScore = Text(endSheet, "", "rg-end-score");
+            var tally = El(endSheet, "rg-end-tally");
+            Label Stat(string name)
+            {
+                var cell=El(tally,"rg-end-stat");
+                var number=Text(cell,"","rg-end-value");
+                Text(cell,name,"rg-end-stat-name");
+                return number;
+            }
+            endKills=Stat("Monsters defeated");
+            endReturns=Stat("Sent back inside");
+            endDodges=Stat("Swipes dodged");
+            endBook=Text(endSheet,"","rg-end-loadout");
+            endCharms=Text(endSheet,"","rg-end-loadout");
             var replay = El(endSheet, "rg-retry");
             actions[replay] = () => game.RetryRogueRun();
             endInput = Text(replay, "", "rg-end-retry");
@@ -98,12 +114,21 @@ namespace BlackGate
             if (!visible) return;
             bool draft = run.phase == RoguePhase.Draft;
             bool ended = run.phase == RoguePhase.Lost || run.phase == RoguePhase.Won;
-            bool battle = !draft && !ended;
+            bool opening=run.phase==RoguePhase.Opening;
+            bool battle = !draft && !ended && !opening;
             bool flatDraft = draft && !game.Live && !game.RoomView;
             Show(draftSheet, flatDraft);
             Show(battleStrip, battle);
             Show(battleFooter, battle);
             Show(endSheet, ended);
+            Show(openingHint,opening && !game.Paused && !game.TrackingLost);
+            if (opening)
+            {
+                openingHint.text=run.openingReady
+                    ? (game.Live ? "Pinch or press trigger to skip" : "Space to skip")
+                    : "Preparing the court";
+                return;
+            }
             if (draft)
             {
                 if (!flatDraft) return;
@@ -133,10 +158,21 @@ namespace BlackGate
             }
             if (ended)
             {
-                bool won = run.phase == RoguePhase.Won;
-                endSheet.EnableInClassList("rg-lost", !won);
-                endTitle.text = won ? "The portal is sealed" : "Your ward shattered";
-                endScore.text = game.RoyalPreview ? "Bone King" : "Wave " + run.wave + "    /    " + run.kills + " monsters defeated";
+                if (printedResult!=run)
+                {
+                    printedResult=run;
+                    bool won=run.phase==RoguePhase.Won;
+                    endSheet.EnableInClassList("rg-lost",!won);
+                    endTitle.text=won ? "The portal is sealed" : "Your ward shattered";
+                    endStage.text=game.RoyalPreview ? "BONE KING ENCOUNTER" : "WAVE "+run.wave+" / "+RogueRun.WaveCount;
+                    endKills.text=run.MonstersDefeated.ToString();
+                    endReturns.text=run.roomReturns.ToString();
+                    endDodges.text=run.swipesDodged.ToString();
+                    endBook.text="Spellbook   "+RunLoadout(run,false);
+                    string charms=RunLoadout(run,true);
+                    Show(endCharms,charms.Length>0);
+                    endCharms.text="Charms   "+charms;
+                }
                 endInput.text = game.Live ? "Cast again to start a fresh run" : "New run    [R]";
                 return;
             }
@@ -172,6 +208,10 @@ namespace BlackGate
                 castHint.text="Soul Bombs   ·   " + ready + "/" + RogueRun.SoulBombCount + "   ·   " + RogueRun.Cost(run.spell) + " MP";
             }
             string controls = game.Live ? "Raise and thrust, or press trigger" : "Click to cast";
+            if (mineLive)
+                controls=game.Live ? "Aim at the fuse and pinch or press trigger" : "Aim at the fuse + F to detonate";
+            if (run.spell==SpellKind.Glaive && run.GlaiveInFlight(S.cueTime))
+                controls=game.Live ? "Meet the returning blade at the gold ring" : "Click when the blade reaches the gold ring";
             if (run.spell==SpellKind.Echo)
                 controls = game.Live ? "Pinch a bomb or hold trigger   /   Throw and release"
                     : game.RoomView ? "Hold a bomb with the mouse   /   Aim and release" : "Hold to pick up a bomb   /   Aim and release";
@@ -217,6 +257,20 @@ namespace BlackGate
             Show(battleAction, action.Length > 0);
             battleAction.text = action;
         }
+        internal static string RunLoadout(RogueRun run,bool charms)
+        {
+            var text=new System.Text.StringBuilder();
+            for(int i=0;i<RogueRun.CardCount;i++)
+            {
+                int rank=run.Rank((RogueAugment)i);
+                if(rank==0 || (RogueRun.CardSpell(i)==SpellKind.Bolt)!=charms)continue;
+                if(text.Length>0)text.Append("   /   ");
+                text.Append(RogueRun.CardName(i)).Append("  R").Append(rank);
+            }
+            if(!charms && text.Length==0)text.Append("Palm Bolt (base)");
+            return text.ToString();
+        }
+
         // Crests are drawn in the card's local space so they remain crisp
         // at the rectangular monitor's changing aspect ratio and projected size.
         sealed class RuneSeal : VisualElement
@@ -229,7 +283,7 @@ namespace BlackGate
                 new Color32(105,231,206,255), new Color32(246,163,208,255),
                 new Color32(198,232,145,255), new Color32(116,245,197,255), new Color32(255,166,75,255),
                 new Color32(255,131,192,255), new Color32(180,155,255,255), new Color32(255,208,98,255),
-                new Color32(254,95,125,255), new Color32(144,217,255,255)
+                new Color32(254,95,125,255), new Color32(144,217,255,255),new Color32(132,246,214,255)
             };
 
             public static Color Ink(RogueAugment value) => inks[(int)value];
@@ -382,6 +436,11 @@ namespace BlackGate
                         Start(0,-35); Line(22,-18); Line(22,12); Line(0,33); Line(-22,12); Line(-22,-18); Fill(shade);
                         Start(-13,9); Line(13,-14); Stroke(ivory,4);
                         Start(0,13); Line(12,2); Stroke(ivory,2); break;
+                    case RogueAugment.Glaive:
+                        Start(28,-44);Curve(-44,-39,-49,24,23,40);
+                        Curve(-10,25,-11,-17,28,-44);Fill(ink);
+                        Start(33,25);Curve(65,-9,-42,-45,-38,9);Stroke(shade,3);
+                        Star(31,24,8,ivory);break;
                 }
             }
         }

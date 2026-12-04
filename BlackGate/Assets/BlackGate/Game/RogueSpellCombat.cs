@@ -19,7 +19,7 @@ namespace BlackGate
 
         int Damage(SpellKind kind)
         {
-            int baseHit=kind==SpellKind.Ember || kind==SpellKind.Lance || kind==SpellKind.Mine || kind==SpellKind.Aegis ? 2 : 1;
+            int baseHit=kind==SpellKind.Ember || kind==SpellKind.Lance || kind==SpellKind.Mine || kind==SpellKind.Aegis || kind==SpellKind.Glaive ? 2 : 1;
             int mastery=kind==SpellKind.Bolt ? 0 : Mathf.Max(0,RankOfSpell(kind)-1);
             return baseHit+mastery+Rank(RogueAugment.Surge);
         }
@@ -220,6 +220,36 @@ namespace BlackGate
                 if(e.Active && Touches(centre,e.Position(t),radius+e.radius,size))
                     Hit(i,e.seed,damage,false,t);
             }
+        }
+
+        public bool LightMineFuse(Vector3 from,Vector3 direction,float t,Vector2 size)
+        {
+            if (spell!=SpellKind.Mine || (phase!=RoguePhase.Wave && phase!=RoguePhase.Boss) ||
+                !MineActive(t) || t<mineSetAt+MineArmDelay ||
+                !GlassRay(from,direction.normalized,size,out var point)) return false;
+            Vector3 seam=new Vector3(minePoint.x,minePoint.y,0);
+            if ((point-seam).sqrMagnitude>.055f*.055f) return false;
+            mineBurstAt=t;
+            var outer=seam+Vector3.back*.14f;
+            StartDischarge(seamMine,SpellKind.Mine,outer,seam,t,size);
+            if(phase==RoguePhase.Boss)
+            {
+                if(boss.phase==HuntPhase.Charge && Touches(outer,boss.RoyalBrow(size,t),MineBurstRadius,size))
+                    DamageBoss(Damage(SpellKind.Mine),t,size,true);
+                else if(boss.phase==HuntPhase.Recover)
+                {
+                    var target=boss.RoyalAimCenter(size,t,false);
+                    if((new Vector2(target.x-seam.x,target.y-seam.y)).sqrMagnitude<=MineBurstRadius*MineBurstRadius)
+                        seamMine.primary=-2;
+                }
+            }
+            else for(int i=0;i<enemies.Length;i++)
+            {
+                var enemy=enemies[i];
+                if(enemy.state==RogueEnemyState.Escaped && Touches(outer,enemy.Position(t),MineBurstRadius+enemy.radius,size))
+                    Hit(i,enemy.seed,Damage(SpellKind.Mine),false,t);
+            }
+            return true;
         }
 
         void CheckMine(float t,Vector2 size)

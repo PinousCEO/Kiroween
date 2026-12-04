@@ -51,6 +51,7 @@ namespace BlackGate
                 case SpellKind.Mine:return new Color(1f,.78f,.23f);
                 case SpellKind.Leech:return new Color(.99f,.23f,.39f);
                 case SpellKind.Aegis:return new Color(.46f,.83f,1f);
+                case SpellKind.Glaive:return new Color(.55f,1f,.89f);
                 default:return Teal;
             }
         }
@@ -148,6 +149,8 @@ namespace BlackGate
         public void Draw(GateWire w)
         {
             var run=w.rogue;
+            if (run.phase==RoguePhase.Opening && run.openingReady)
+                DrawOpeningWisps(w,w.cueTime-run.phaseAt);
             DrawAttunement(w);
             bool combat=run.phase==RoguePhase.Wave || run.phase==RoguePhase.Boss;
             if(combat && !run.SoulBombsActive && w.palmValid && w.palmForward.sqrMagnitude>.3f)
@@ -175,6 +178,7 @@ namespace BlackGate
             Threshold(w,run.seamMine);
             if(combat) Sustained(w);
             DrawSoulBombs(w,combat);
+            if(combat) DrawMoonGlaive(w);
             material.SetFloat(Clock,w.cueTime);
             mesh.Clear(); mesh.SetVertices(vertices);mesh.SetColors(colors);
             mesh.SetUVs(0,uv);mesh.SetTriangles(tris,0,true);

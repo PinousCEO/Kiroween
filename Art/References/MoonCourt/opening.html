@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>달의 문 · 모니터와 Quest 오프닝</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,"Malgun Gothic",sans-serif;color:#f6eddc;background:#111720}
+*{box-sizing:border-box}body{margin:0}main{width:min(1450px,94%);margin:0 auto;padding:clamp(24px,5vw,72px) 0 46px}
+header{display:flex;align-items:baseline;gap:24px;flex-wrap:wrap;border-bottom:1px solid #4b4b49;padding-bottom:22px}
+h1,h2,p,figure{margin:0}h1{font-family:Georgia,"Malgun Gothic",serif;font-size:clamp(32px,5vw,64px);font-weight:500;line-height:1.05;letter-spacing:-.06em}
+header p,figcaption p,footer{color:#bfc3c5;font-size:14px;line-height:1.65}header p{max-width:48ch}.views{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:24px 0}
+h2{font-size:18px;font-weight:600;margin-bottom:4px}figcaption{margin-bottom:12px}canvas{width:100%;height:auto;display:block;border:1px solid #4c4c4f;background:#202831}
+.controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.controls input{min-width:160px;flex:1;accent-color:#e5b777}
+button{background:#202934;color:#eee6d4;border:1px solid #59616c;border-radius:4px;min-height:40px;padding:8px 14px;font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #a9f0dc;outline-offset:4px}button:hover{border-color:#e5b777}
+#play{background:#edc98c;border-color:#edc98c;color:#202329;min-width:7em;font-weight:700}output{font-family:ui-monospace,Consolas,monospace;font-size:14px;min-width:11ch}
+.marks{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0}.marks button{font-size:13px}footer{border-top:1px solid #414852;padding-top:15px}
+a{color:#b6e8de}.error{color:#ffbc91}.pose{display:inline-flex;align-items:center;gap:6px}.pose input{width:96px;accent-color:#96dcd1}
+@media(max-width:780px){.views{grid-template-columns:1fr}.controls{gap:8px}main{width:92%}header{gap:12px}.views{gap:15px}canvas{max-height:47vh;object-fit:contain}}
+</style>
+<main>
+<header><h1>달의 문</h1><p>시계가 열리고 세 줄기 불빛이 모니터 유리를 건넌다. 손을 뻗으면 첫 주문을 고를 수 있다.</p></header>
+<div class="views">
+<figure><figcaption><h2>모니터 출력</h2><p>달 시계 안에서 열리는 실제 게임 아레나</p></figcaption><canvas id="pc" width="880" height="495" aria-label="모니터 안의 오프닝"></canvas></figure>
+<figure><figcaption><h2>Quest에서 보는 합성</h2><p>점선 바탕은 실제 방이 보일 자리 · 시점을 옮겨 카드 깊이 확인</p></figcaption><canvas id="mr" width="880" height="495" aria-label="실제 모니터 영상 위에 더해지는 세 줄기 빛과 입체 카드"></canvas></figure>
+</div>
+<div class="controls"><button id="play" type="button">▶ 재생</button><button id="reset" type="button">처음으로</button><input id="scrub" type="range" min="0" max="4.4" step=".005" value="0" aria-label="오프닝 재생 위치"><output id="clock">0.00 / 4.40 s</output></div>
+<div class="marks"><button data-t="0">닫힌 문</button><button data-t="2.175">유리 통과</button><button data-t="2.985">카드 점화</button><button data-t="4.4">선택 가능</button></div>
+<footer><label class="pose">Quest 시점 좌우 <input id="head" type="range" min="-.15" max=".15" value=".055" step=".005" aria-label="모니터 중심에서 머리 좌우 거리"></label>　게임의 경로와 타이밍을 사용한 연출 시안입니다. 실기기 영상은 별도 검수가 필요합니다. <a href="../../../BlackGate/Assets/BlackGate/Resources/RogueOpening/MoonCourt.png">원본 키 아트</a></footer>
+<p class="error" id="error" role="status"></p>
+</main>
+<script>
+'use strict';
+const find=id=>document.getElementById(id);
+const base='../../../BlackGate/Assets/BlackGate/Resources/';
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const smooth=x=>(x=clamp(x),x*x*(3-2*x));
+const mix=(a,b,f)=>a+(b-a)*f;
+const duration=4.40,flight=1.65,depart=i=>1.12+i*.23;
+const colors=['#9effe7','#ffd897','#d4b6ff'];
+const pc=find('pc').getContext('2d'),mr=find('mr').getContext('2d');
+const cardNames=['Lance','Recall','Mine'];
+const load=src=>{const img=new Image();img.onload=draw;img.onerror=()=>find('error').textContent='에셋을 읽지 못했습니다. 저장소의 Art 폴더에서 이 HTML을 열어 주세요.';img.src=src;return img;};
+const plate=load(base+'RogueOpening/MoonCourt.png'),arena=load('../../../QA/RogueRun/arena-monitor.jpg');
+const cards=cardNames.map(name=>load(base+'RogueCards/'+name+'.png'));
+const W=880,H=495,screenW=.56,screenH=.315,depth=.66;
+const full={x:0,y:0,w:W,h:H},glass={x:126,y:64,w:628,h:353.25};
+let time=0,playing=false,last=0,frame=0;
+function path(i,f){
+  const side=i-1,h=screenH,width=Math.min(screenW*.248,h*.46);
+  const start=[side*.048*h,(.065+.045*side)*h,.35*h];
+  const seam=[side*.29*h,(.14+.06*(1-side*side))*h,0];
+  const end=[side*width*1.15,width*(.08-.035*Math.abs(side)),-clamp(h*.44,.087,.162)+Math.abs(side)*width*.09];
+  f=clamp(f);const inside=f<.5,u=inside?2*f:2*f-1,v=1-u;
+  return start.map((s,axis)=>{
+    const m=seam[axis],e=end[axis],through=(e-s)*.145;
+    const a=inside?s:m,d=inside?m:e;
+    const b=inside?mix(s,m,.24)+(axis===1?h*.16:0):m+through;
+    const c=inside?m-through:mix(e,m,.12)+(axis===1?h*.12:0);
+    return v*v*v*a+3*v*v*u*b+3*v*u*u*c+u*u*u*d;
+  });
+}
+function project(v,r){const eye=Number(find('head').value),k=depth/(depth+v[2]);
+  return [r.x+r.w*(.5+(eye+(v[0]-eye)*k)/screenW),r.y+r.h*(.5-(.10+(v[1]-.10)*k)/screenH),k];}
+function art(ctx,img,r){if(img.complete&&img.naturalWidth){const k=Math.max(r.w/img.naturalWidth,r.h/img.naturalHeight);
+  ctx.drawImage(img,r.x+(r.w-img.naturalWidth*k)/2,r.y+(r.h-img.naturalHeight*k)/2,img.naturalWidth*k,img.naturalHeight*k);}}
+function circular(ctx,x,y,rad,ink,width){ctx.beginPath();ctx.arc(x,y,rad,0,2*Math.PI);ctx.strokeStyle=ink;ctx.lineWidth=width;ctx.stroke();}
+function display(ctx,r){
+  ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();ctx.fillStyle='#172733';ctx.fillRect(r.x,r.y,r.w,r.h);
+  art(ctx,plate,r);
+  const x=r.x+.50*r.w,y=r.y+.425*r.h,iris=smooth((time-1.10)/1.95);
+  if(iris<1){ctx.save();ctx.globalAlpha=(1-iris)*.83;ctx.translate(x,y);ctx.rotate(time*.25);
+    ctx.strokeStyle='#f6cd82';ctx.lineWidth=r.h*.002;
+    for(let i=0;i<48;i++){ctx.rotate(Math.PI/24);ctx.beginPath();ctx.moveTo(0,r.h*.132);ctx.lineTo(0,r.h*(i%4===0?.149:.137));ctx.stroke();}ctx.restore();}
+  if(iris>0){ctx.save();ctx.beginPath();const rr=r.w*.78*iris;ctx.arc(x,y,rr,0,2*Math.PI);ctx.clip();art(ctx,arena,r);ctx.restore();
+    if(iris<1){ctx.save();ctx.globalAlpha=.82*Math.sin(Math.PI*iris);ctx.shadowBlur=12;ctx.shadowColor='#fff2ab';circular(ctx,x,y,rr,'#ffde8f',Math.max(1,r.h*.007*(1-iris)));ctx.restore();}}
+  wisps(ctx,r,false);ctx.restore();
+}
+function wisps(ctx,r,outside){
+  for(let i=0;i<3;i++){
+    const f=(time-depart(i))/flight;if(f<0||f>1.3)continue;const ink=colors[i],k=r.w/W;
+    const min=Math.max(0,f-.27,outside?.5:0),max=Math.min(1,f,outside?1:.5);
+    if(max>min){ctx.save();ctx.lineCap='round';
+      for(let j=0;j<22;j++){
+        const a=project(path(i,mix(min,max,j/22)),r),b=project(path(i,mix(min,max,(j+1)/22)),r);
+        ctx.globalAlpha=(.06+.94*j/22)*(1-clamp((f-1)/.30));ctx.shadowColor=ink;ctx.shadowBlur=9*k;
+        ctx.strokeStyle=ink;ctx.lineWidth=(1.2+4.4*j/22)*k;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();}
+      if(f<1&&(outside?f>=.5:f<.5)){let [x,y]=project(path(i,f),r);ctx.shadowBlur=16*k;ctx.globalAlpha=1;ctx.fillStyle='#ffffed';ctx.beginPath();ctx.arc(x,y,4.7*k,0,Math.PI*2);ctx.fill();}
+      ctx.restore();}
+    const ripple=clamp((f-.44)/.22);if(ripple>0&&ripple<1){const p=project(path(i,.5),r);ctx.save();ctx.globalAlpha=.8*(1-ripple);circular(ctx,p[0],p[1],(3+24*ripple)*k,ink,2*k);ctx.restore();}
+  }
+}
+function mrCard(i){
+  const a=smooth((time-depart(i)-flight)/.43);if(a<=0)return;
+  const [x,y,k]=project(path(i,1),glass),w=glass.w*(Math.min(screenW*.248,screenH*.46)/screenW)*k*(.12+.88*a),h=1.5*w;
+  mr.save();mr.globalAlpha=a;mr.translate(x,y);mr.rotate((i-1)*.09+(1-a)*.32);mr.scale(.68+.32*a,1);
+  mr.shadowColor=colors[i];mr.shadowBlur=7+19*(1-a);mr.fillStyle='#2b2237';mr.fillRect(-w/2,-h/2,w,h);mr.shadowBlur=0;
+  if(cards[i].complete&&cards[i].naturalWidth)mr.drawImage(cards[i],-w/2,-h/2,w,h);
+  mr.strokeStyle='#d6ac6d';mr.lineWidth=2;mr.strokeRect(-w/2,-h/2,w,h);mr.restore();
+}
+function draw(){
+  display(pc,full);
+  mr.fillStyle='#1d2630';mr.fillRect(0,0,W,H);mr.fillStyle='#3c4952';
+  for(let y=0;y<H;y+=16)for(let x=0;x<W;x+=16)mr.fillRect(x,y,1.25,1.25);
+  mr.fillStyle='#101519';mr.fillRect(glass.x-5,glass.y-5,glass.w+10,glass.h+10);display(mr,glass);
+  wisps(mr,glass,true);for(let i=0;i<3;i++)mrCard(i);
+  find('clock').textContent=time.toFixed(2)+' / 4.40 s';find('scrub').value=time;
+}
+function pause(){playing=false;cancelAnimationFrame(frame);find('play').textContent=time>=duration?'↻ 다시 재생':'▶ 재생';}
+function seek(t){time=clamp(t,0,duration);pause();draw();}
+function tick(now){if(!playing)return;time=Math.min(duration,time+(now-last)/1000);last=now;draw();if(time>=duration)pause();else frame=requestAnimationFrame(tick);}
+find('play').onclick=()=>{if(playing){pause();return;}if(time>=duration)time=0;playing=true;last=performance.now();find('play').textContent='Ⅱ 일시정지';frame=requestAnimationFrame(tick);};
+find('reset').onclick=()=>seek(0);find('scrub').oninput=e=>seek(Number(e.target.value));
+find('head').oninput=draw;document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>seek(Number(b.dataset.t)));
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause();});
+draw();
+</script>
+</html>

@@ -747,7 +747,7 @@ namespace BlackGate
         {
             SpellKind spell=RogueRun.CardSpell(card);
             return RogueRun.IsCastCard(card) && spell!=SpellKind.Aegis && spell!=SpellKind.Mine &&
-                spell!=SpellKind.Nova && spell!=SpellKind.Echo;
+                spell!=SpellKind.Nova && spell!=SpellKind.Echo && spell!=SpellKind.Glaive;
         }
 
         static int RogueTestSeed(int sequence)
@@ -938,6 +938,7 @@ namespace BlackGate
                         if(slot<0)slot=Array.FindIndex(run.choices,DirectRehearsalCard);
                         if(slot<0)slot=Array.FindIndex(run.choices,id=>!RogueRun.IsCastCard(id));
                         if(slot<0)slot=Array.IndexOf(run.choices,(int)RogueAugment.Nova);
+                        if(slot<0)slot=Array.IndexOf(run.choices,(int)RogueAugment.Glaive);
                         Require(slot>=0,"valid playable offer");
                         RogueTestAim(RogueDraft.Center(slot,sim.size));
                         if(next-t>1.17f && next-t<1.23f && RogueAimedCard==slot)
@@ -1133,7 +1134,9 @@ namespace BlackGate
             Require(!film || photographedPortrait,"actual monitor-only portrait recorded before the first lunge");
             Require(net && snapshots>8 && maxPacket<8192,"actual UDP state and recall received by headset client");
             int seed=run.seed; yield return LockKey(Key.R);
-            Require(Rogue.phase==RoguePhase.Draft && Rogue.seed!=seed && Rogue.kills==0,"replay clears run and rerolls");
+            Require(Rogue.phase==RoguePhase.Draft && Rogue.seed!=seed && Rogue.MonstersDefeated==0 &&
+                Rogue.roomReturns==0 && Rogue.swipesDodged==0 && Array.TrueForAll(Rogue.ranks,rank=>rank==0),
+                "replay clears kills, returns, dodges and learned ranks");
             sim.eye=sim.seat; SimLook(Vector3.zero);
             simAimSet=false; yield return null; yield return null;
             var pointer=InputSystem.AddDevice<Mouse>();

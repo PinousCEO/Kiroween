@@ -81,12 +81,14 @@ namespace BlackGate.EditorTools
             run.mana = 30;
             Require(run.Recall(1, head) && run.mana == 6 && e.state == RogueEnemyState.Returning
                 && run.enemies[1].state == RogueEnemyState.Inside && run.kills == 0, "return charges once, excludes indoor enemies");
-            Require(!run.Recall(1.1f, head) && run.mana == 6, "duplicate recall");
+            Require(!run.Recall(1.1f, head) && run.mana == 6 && run.roomReturns==0, "in-flight and duplicate recalls do not count as returns");
             Vector3 middle = e.Position(e.at + e.duration * .5f);
             Require(Mathf.Abs(middle.z) < .001f && Mathf.Abs(middle.x) < head.size.x*.5f && Mathf.Abs(middle.y) < head.size.y*.5f,
                 "return intersects measured glass face");
             run.Step(2.1f,0,head);
             Require(e.state == RogueEnemyState.Inside && e.Position(2.1f).z > 0 && run.kills == 0, "return preserves the enemy");
+            run.Step(2.1f,0,head);
+            Require(run.roomReturns==1,"one completed physical return survives repeat ticks");
         }
 
         static string PlaySeed(int seed, HashSet<int> discovered)
@@ -142,7 +144,7 @@ namespace BlackGate.EditorTools
                 }
                 run.Step(t,.05f,head);
             }
-            Require(run.phase == RoguePhase.Won && run.kills == 21 && run.wave == RogueRun.WaveCount,
+            Require(run.phase == RoguePhase.Won && run.kills == 21 && run.MonstersDefeated==22 && run.wave == RogueRun.WaveCount,
                 "normal seeded run " + seed + " result " + run.phase + ", " + run.kills + " defeated");
             return draftHistory;
         }
@@ -150,11 +152,13 @@ namespace BlackGate.EditorTools
         [MenuItem("Black Gate/Check spell runs")]
         public static void Run()
         {
+            VerifyMoonDialOpening();
             VerifyAttack(RogueAugment.Ember,2,1);
             VerifyAttack(RogueAugment.Frost,1,0);
             VerifyAttack(RogueAugment.Chain,1,2);
             VerifyRecall();
             VerifySoulBombs();
+            VerifyMoonGlaiveAndFuse();
             VerifyLoadout();
             VerifyNewSpells();
             VerifyDelayedOwnership();
@@ -163,6 +167,7 @@ namespace BlackGate.EditorTools
             VerifySwipe(false,.011f);
             VerifySwipe(true,.037f);
             VerifySwipe(false,.44f);
+            VerifySwipe(false,.037f,true);
             VerifyRoyalBurst();
             VerifyBustCounter();
             VerifyDelayedBurst();
@@ -175,7 +180,50 @@ namespace BlackGate.EditorTools
             for(int seed=730;seed<858 && (tested<12 || deck.Count<RogueRun.CardCount);seed++,tested++)
                 sequences.Add(PlaySeed(seed,deck));
             Require(sequences.Count >= 8 && deck.Count == RogueRun.CardCount, "seeded deck diversity: "+deck.Count);
-            Debug.Log("ROGUE RULES PASSED: "+tested+" seeded full runs, repeat-seed replay, 14 draft cards, 11 active abilities, 3 passives, spell switching, impact timing, paid recall and legacy ranks");
+            Debug.Log("ROGUE RULES PASSED: "+tested+" seeded full runs, repeat-seed replay, 15 draft cards, 12 active abilities, 3 passives, spell switching, impact timing, paid recall and legacy ranks");
+        }
+
+        static void VerifyMoonDialOpening()
+        {
+            var head=HeadSample.Simulated();
+            var run=RogueRun.Create(81);
+            string deck=string.Join(",",run.choices);
+            run.BeginOpening(5);
+            run.mana=0;
+            run.Step(6,1,head);
+            Require(run.phase==RoguePhase.Opening && run.mana==0 && run.wave==0 && !run.Choose(0,6),
+                "a pending opening accepted combat or a draft input");
+            Require(!run.AdvanceOpening(40,false,true) && !run.openingReady,
+                "a loading delay or input bypassed real readiness");
+            Require(run.AdvanceOpening(41,true,true) && run.phaseAt==41 && run.openingReady,
+                "both views ready must start a fresh presentation clock");
+            Require(!run.AdvanceOpening(41.2f,true,true),"launch input skipped the opening");
+            var snapshot=JsonUtility.FromJson<RogueRun>(JsonUtility.ToJson(run));
+            Require(snapshot.phase==RoguePhase.Opening && snapshot.phaseAt==41 && snapshot.openingReady,
+                "a rejoining view lost the opening clock");
+            Require(run.AdvanceOpening(41.4f,true,true) && run.phase==RoguePhase.Draft &&
+                string.Join(",",run.choices)==deck && run.Choose(0,41.5f),
+                "skip must preserve the original offers and unlock normal play");
+            Require(!snapshot.AdvanceOpening(45.38f,true,false) &&
+                snapshot.AdvanceOpening(45.42f,true,false) && snapshot.phase==RoguePhase.Draft,
+                "normal reveal did not unlock on schedule");
+            foreach(var size in new[]{new Vector2(.6f,.33f),new Vector2(.34f,.52f),new Vector2(1.05f,.38f)})
+                for(int slot=0;slot<3;slot++)
+                {
+                    var pane=RogueOpening.WispPosition(slot,.5f,size);
+                    var end=RogueOpening.WispPosition(slot,1,size);
+                    Require(Mathf.Abs(pane.z)<.00001f && Mathf.Abs(pane.x)<size.x*.5f && Mathf.Abs(pane.y)<size.y*.5f &&
+                        RogueOpening.WispPosition(slot,.49f,size).z>0 && RogueOpening.WispPosition(slot,.51f,size).z<0,
+                        "wisp missed the calibrated aperture");
+                    var inbound=pane-RogueOpening.WispPosition(slot,.499f,size);
+                    var outbound=RogueOpening.WispPosition(slot,.501f,size)-pane;
+                    Require(Vector3.Distance(inbound,outbound)<.000015f,
+                        "wisp velocity jumped as the PC handed it to the headset");
+                    Require(Vector3.Distance(end,RogueDraft.Center(slot,size))<.00001f &&
+                        RogueOpening.CardReveal(slot,RogueOpening.Depart(slot)+RogueOpening.Flight-.001f)==0 &&
+                        RogueOpening.CardReveal(slot,RogueOpening.Duration)==1,
+                        "wisp did not ignite its matching reachable card");
+                }
         }
 
         static void VerifyPaneReactions()
@@ -291,7 +339,7 @@ namespace BlackGate.EditorTools
                     Require(StartWith((RogueAugment)i).Rank((RogueAugment)i)==1,"legitimate opening "+kind);
                 }
             }
-            Require(actives==11 && passives==3,"11 abilities and three passive upgrades");
+            Require(actives==12 && passives==3,"12 abilities and three passive upgrades");
             var run=StartWith(RogueAugment.Recall);
             Require(!run.HasOtherSpell && !run.CycleSpell(),"recall alone does not enter cast rotation");
             void Pick(RogueAugment card)
@@ -444,7 +492,7 @@ namespace BlackGate.EditorTools
             Require(trap.mineBurstAt>=launch && boss.bossHp<health,"charged skull triggers the cross-pane rune");
         }
 
-        static void VerifySwipe(bool dodge,float step)
+        static void VerifySwipe(bool dodge,float step,bool shield=false)
         {
             var head=HeadSample.Simulated();
             var run=RogueRun.Create(9);
@@ -453,15 +501,19 @@ namespace BlackGate.EditorTools
             king.Windup(head.eye,head.size,0);
             king.Change(HuntPhase.Charge,2);
             int hearts=king.hearts;
+            if(shield)run.aegisUntil=4;
             if(dodge)head.eye.x+=.21f;
             for(int i=1;i*step<1.7f;i++)
             {
                 float age=i*step;
                 run.Step(2+age,step,head);
-                Require(king.hearts==hearts-(age>=HuntRound.SwipeContact && !dodge ? 1 : 0),
+                Require(king.hearts==hearts-(age>=HuntRound.SwipeContact && !dodge && !shield ? 1 : 0),
                     "damage only once during hand contact, dodge="+dodge+" dt="+step+" age="+age);
+                Require(run.swipesDodged==(age>=HuntRound.SwipeContact && dodge ? 1 : 0),
+                    "one actual dodge at judged contact; blocking and invulnerability do not qualify");
             }
             Require(king.glassAt>=2 && king.phase==HuntPhase.Recover,"glass strike precedes a counterattack opening");
+            if(shield)Require(run.aegisBlockAt>=2,"guard blocked the contact instead of recording a dodge");
         }
 
         static void VerifyRoyalBurst()

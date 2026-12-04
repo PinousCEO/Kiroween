@@ -4,9 +4,9 @@ using UnityEngine.InputSystem;
 
 namespace BlackGate
 {
-    public enum RoguePhase { Draft, Wave, Boss, Won, Lost }
-    public enum RogueAugment { Ember, Frost, Chain, Recall, Reservoir, Surge, Ward, Lance, Fan, Nova, Echo, Mine, Leech, Aegis }
-    public enum SpellKind { Bolt, Ember, Frost, Chain, Recall, Lance, Fan, Nova, Echo, Mine, Leech, Aegis }
+    public enum RoguePhase { Draft, Wave, Boss, Won, Lost, Opening }
+    public enum RogueAugment { Ember, Frost, Chain, Recall, Reservoir, Surge, Ward, Lance, Fan, Nova, Echo, Mine, Leech, Aegis, Glaive }
+    public enum SpellKind { Bolt, Ember, Frost, Chain, Recall, Lance, Fan, Nova, Echo, Mine, Leech, Aegis, Glaive }
     public enum RogueKind { Ghost, Pumpkin, Wraith }
     public enum RogueEnemyState { Empty, Inside, Escaped, Returning, Dead }
 
@@ -96,6 +96,8 @@ namespace BlackGate
         public const int BossHealth = 6, WaveCount = 3;
         public RoguePhase phase;
         public int seed, wave, waveKills, waveGoal, kills, maxHearts = 4;
+        public int roomReturns, swipesDodged;
+        public int MonstersDefeated => kills+(phase==RoguePhase.Won ? 1 : 0);
         public float mana = 65, maxMana = 65, dryAt = -100, recallAt = -100, phaseAt;
         public SpellKind spell;
         public int[] choices = new int[3], ranks = new int[CardCount];
@@ -136,9 +138,10 @@ namespace BlackGate
             new Card("Witchfire Fan","Sweep room foes back toward the monitor.",SpellKind.Fan,12),
             new Card("Hollow Nova","Draw room foes through the glass. Burst inside.",SpellKind.Nova,15),
             new Card("Soul Bombs","Three bombs orbit you. Grab one and throw it for a circular blast.",SpellKind.Echo,10),
-            new Card("Lantern Mine","Trap the threshold. Blast through to the arena.",SpellKind.Mine,14),
+            new Card("Lantern Mine","Trap the glass. Pinch its fuse to blast both sides early.",SpellKind.Mine,14),
             new Card("Soul Siphon","Harvest a heart. A room kill also strikes inside.",SpellKind.Leech,12),
-            new Card("Mirror Aegis","Block in your room. Reflect into the monitor.",SpellKind.Aegis,11)
+            new Card("Mirror Aegis","Block in your room. Reflect into the monitor.",SpellKind.Aegis,11),
+            new Card("Moon Glaive","Throw a crescent through the glass. Catch its return for mana.",SpellKind.Glaive,12)
         };
         public static int CardCount => cards.Length;
         public static string CardName(int card) => cards[card].name;
@@ -198,7 +201,7 @@ namespace BlackGate
         public static bool MovesBetweenRealms(int card)
         {
             var spell=CardSpell(card);
-            return spell==SpellKind.Recall || spell==SpellKind.Lance || spell==SpellKind.Nova || spell==SpellKind.Echo || spell==SpellKind.Aegis;
+            return spell==SpellKind.Recall || spell==SpellKind.Lance || spell==SpellKind.Nova || spell==SpellKind.Echo || spell==SpellKind.Aegis || spell==SpellKind.Glaive;
         }
         void Draft(float t)
         {
@@ -368,10 +371,12 @@ namespace BlackGate
             if (spell==SpellKind.Echo || (phase != RoguePhase.Wave && phase != RoguePhase.Boss) || t < nextCast || direction.sqrMagnitude < .00001f) return false;
             direction.Normalize();
             var active = spell;
+            if (active==SpellKind.Glaive && GlaiveInFlight(t)) return false;
             bool launchWard = active == SpellKind.Aegis && AegisActive(t);
             if (active == SpellKind.Mine && (MinePlaced(t) || t-mineBurstAt<.45f)) active = SpellKind.Bolt;
             if (!launchWard && mana < Cost(active)) { active = SpellKind.Bolt; dryAt = t; }
             Vector3 mineSite = default;
+            if (active==SpellKind.Glaive) return ThrowGlaive(origin,direction,t,head);
             if (active == SpellKind.Mine && !GlassRay(origin,direction,head.size,out mineSite)) return false;
             if (!launchWard) mana -= Cost(active);
             nextCast = t + .32f;
@@ -531,6 +536,7 @@ namespace BlackGate
                     case RogueEnemyState.Returning:
                         var aperture=new Vector3(p.x*.65f,p.y*.65f,0);
                         e.Path(RogueEnemyState.Inside,p,aperture,t,4.8f);
+                        roomReturns++;
                         LandInArchive(e,p,t,head.size);
                         break;
                 }
@@ -547,6 +553,7 @@ namespace BlackGate
                 c.pending=false; c.realmPending=false; c.rayHits=0; c.id=0;
             }
             ResetSoulBombs(t);
+            ResetGlaive();
             if (wave<WaveCount) Draft(t);
             else BeginRoyalEncounter(t,head);
         }
@@ -554,6 +561,7 @@ namespace BlackGate
         public void BeginRoyalEncounter(float t,HeadSample head)
         {
             ResetSoulBombs(t);
+            ResetGlaive();
             wave=WaveCount;
             phase=RoguePhase.Boss;
             phaseAt=t;
@@ -585,6 +593,7 @@ namespace BlackGate
                         Vector3 ward=head.eye+(boss.SwipeGuard(head.size)-boss.target);
                         Vector3 fist=boss.SwipeHand(head.size,HuntRound.SwipeContact);
                         if(Vector3.Distance(ward,fist)<.108f)Hurt(t,head,fist);
+                        else swipesDodged++;
                     }
                     if (!Over && age>=HuntRound.SwipeEnd) boss.Change(HuntPhase.Recover,t);
                     break;
@@ -597,9 +606,11 @@ namespace BlackGate
         public void Step(float t, float dt, HeadSample head)
         {
             if(HoldingSoulBomb && (!SoulBombsActive || head==null || !head.tracked)) DropSoulBomb(t);
-            if (head==null || Over || phase==RoguePhase.Draft) return;
+            if (head==null || Over || phase==RoguePhase.Draft || phase==RoguePhase.Opening) return;
             mana=Mathf.Min(maxMana,mana+Mathf.Max(0,dt)*(6+2*ranks[(int)RogueAugment.Reservoir]));
             AdvanceSoulBombs(t,head.size);
+            if(Over)return;
+            AdvanceGlaive(t,head);
             if(Over)return;
             Resolve(t,head.size);
             if (phase==RoguePhase.Wave) Wave(t,head);
@@ -625,6 +636,8 @@ namespace BlackGate
             roguePayload[0]=Arg("-gate-soul-bombs") ? OpeningFor(RogueAugment.Echo) : RogueRun.Create(seed);
             if (RoyalPreview)
                 roguePayload[0].BeginRoyalEncounter(s.cueTime,head);
+            else if (!rehearsal)
+                roguePayload[0].BeginOpening(s.cueTime);
             RecordRogueInput();
             gripWasLive=live;
             resumeRogueInput=false;
@@ -774,6 +787,13 @@ namespace BlackGate
             gripWasLive=live;
             resumeRogueInput=false;
             float t=s.cueTime;
+            if (run.phase==RoguePhase.Opening)
+            {
+                bool remoteReady=!live || !head.reportsArenaReady || head.readyArenaSeed==run.seed;
+                if (run.AdvanceOpening(t,stage.RogueArenaReady && remoteReady,!ignore && (pick || Press(Key.Space))))
+                    s.Touch();
+                return;
+            }
             if (run.Over)
             {
                 if (!ignore && (cast || pick || Press(Key.R))) RetryRogueRun();
@@ -800,6 +820,23 @@ namespace BlackGate
             if(switchSpell || !live && (Press(Key.E) || Mathf.Abs(scroll)>.01f))
                 if(run.CycleSpell(scroll<0?-1:1)) { s.Touch(); return; }
             if (run.spell==SpellKind.Echo && HandleSoulBomb(run,t,gripPress)) return;
+            if (run.spell==SpellKind.Mine && run.MineActive(t))
+            {
+                if (live && pick && head.selectRayValid &&
+                    run.LightMineFuse(head.selectOrigin,head.selectDirection,t,head.size)) return;
+                if (!live && Press(Key.F))
+                {
+                    if (simAimSet) run.LightMineFuse(head.eye,simAim-head.eye,t,head.size);
+                    else if (RogueMouseRay(out var from,out var dir)) run.LightMineFuse(from,dir,t,head.size);
+                    return;
+                }
+            }
+            if (!live && run.spell==SpellKind.Glaive && run.GlaiveCatchWindow(t) &&
+                mouse!=null && mouse.leftButton.wasPressedThisFrame)
+            {
+                run.CatchGlaive(t);
+                return;
+            }
             if (pull || !live && (Press(Key.Q) || mouse!=null && mouse.rightButton.wasPressedThisFrame))
             {
                 run.Recall(t,head);

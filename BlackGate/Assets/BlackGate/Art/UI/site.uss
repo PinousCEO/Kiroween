@@ -256,9 +256,14 @@
 .rg-card-title { margin-top: 1px; margin-bottom: 8px; color: rgb(255,242,213); font-size: 41px; white-space: normal; -unity-font-definition: url("PlexSansCondensed-SemiBold.ttf"); }
 .rg-card-desc { color: rgb(237,230,236); font-size: 25px; white-space: normal; min-height: 67px; flex-grow: 1; }
 .rg-card-rank { margin-top: 12px; padding-top: 9px; border-top-width: 1px; border-top-color: rgb(92,72,92); color: rgb(203,181,198); }
-.rg-draft-input, .rg-end-score { padding: 4px 15px 6px 15px; color: rgb(249,236,224); background-color: rgba(28,20,38,.91); border-radius: 5px; -unity-text-align: middle-center; font-size: 25px; }
+.rg-draft-input { padding: 4px 15px 6px 15px; color: rgb(249,236,224); background-color: rgba(28,20,38,.91); border-radius: 5px; -unity-text-align: middle-center; font-size: 25px; }
 .rg-end { background-color: rgba(21,15,33,.82); }
-.rg-end-score { margin-top: 6px; font-size: 30px; }
+.rg-end-stage { color: rgb(189,175,199); font-size: 18px; letter-spacing: 2px; -unity-font-definition: url("PlexMono-Medium.ttf"); }
+.rg-end-tally { flex-direction: row; justify-content: center; width: 84%; max-width: 790px; margin-top: 12px; margin-bottom: 14px; padding: 7px 0 10px 0; border-top-width: 1px; border-bottom-width: 1px; border-color: rgb(118,92,117); background-color: rgba(30,21,40,.9); }
+.rg-end-stat { flex-grow: 1; flex-basis: 0; align-items: center; }
+.rg-end-value { font-size: 44px; color: rgb(255,234,184); -unity-font-definition: url("PlexSansCondensed-SemiBold.ttf"); }
+.rg-end-stat-name { font-size: 21px; color: rgb(233,223,234); }
+.rg-end-loadout { max-width: 87%; white-space: normal; font-size: 22px; color: rgb(237,228,238); -unity-text-align: middle-center; }
 .rg-lost .rg-title { color: rgb(255,167,141); }
 .rg-retry { border-width: 2px; border-color: rgb(228,187,121); border-radius: 5px; padding: 9px 25px; margin-top: 23px; background-color: rgb(75,48,54); }
 .rg-end-retry { font-size: 29px; color: rgb(255,233,181); -unity-font-definition: url("PlexSansCondensed-SemiBold.ttf"); }

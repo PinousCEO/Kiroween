@@ -211,6 +211,7 @@ namespace BlackGate
 
         void StartDischarge(RogueCast c,SpellKind spell,Vector3 source,Vector3 seam,float t,Vector2 size)
         {
+            c.primary=-1;
             c.id++; c.spell=spell; c.hasSeam=true; c.realmAt=t; c.seam=seam;
             c.realmFrom=source; c.realmFrom.z=Mathf.Min(-.04f,c.realmFrom.z);
             int target=NearSeam(seam,size,false,t);
@@ -239,6 +240,8 @@ namespace BlackGate
             if(seamMine.realmPending && t>=seamMine.realmAt+DischargeFlight)
             {
                 seamMine.realmPending=false;
+                if(phase==RoguePhase.Boss && seamMine.primary==-2)
+                    DamageBoss(Damage(SpellKind.Mine),t,size);
                 if(phase==RoguePhase.Wave)
                     foreach(var e in enemies)
                         if(e.state==RogueEnemyState.Inside &&

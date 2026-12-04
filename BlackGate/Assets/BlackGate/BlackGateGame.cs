@@ -63,6 +63,7 @@ namespace BlackGate
         static bool Arg(string name) => Array.IndexOf(Environment.GetCommandLineArgs(), name) >= 0;
 
         bool rogueLaunch;
+        bool startingGame;
         public bool RoyalPreview { get; private set; }
         public bool CasualStage => s != null && (s.cue == Cue.RogueRun || s.cue == Cue.GhostHunt || s.cue == Cue.GhostPortal || s.cue == Cue.MonsterDefense || ghostDemo && s.page == Page.Network);
 
@@ -81,6 +82,21 @@ namespace BlackGate
 
         // ------------------------------------------------------------------ start-up
         void Awake()
+        {
+            bool showBoot = !headset && !Application.isBatchMode && RogueBootPlate.IsGameLaunch(Environment.GetCommandLineArgs());
+            if (showBoot)
+            {
+                startingGame = true;
+                gameObject.AddComponent<RogueBootPlate>().Show(() =>
+                {
+                    InitializeGame();
+                    startingGame = false;
+                });
+            }
+            else InitializeGame();
+        }
+
+        void InitializeGame()
         {
             AudioListener.pause = true;
             Application.runInBackground = true;
@@ -258,6 +274,7 @@ namespace BlackGate
         // ------------------------------------------------------------------ frame
         void Update()
         {
+            if (startingGame) return;
             float dt = motionStep > 0 ? motionStep : Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             frameMs = Mathf.Lerp(frameMs, Time.unscaledDeltaTime * 1000f, 0.08f);
             if (headset) { UpdateHeadset(dt); return; }

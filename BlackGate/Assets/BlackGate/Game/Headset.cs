@@ -25,6 +25,7 @@ namespace BlackGate
             stage = new StageView(gate, catalog, true, casualLaunch: true);
             try { link = new GateLink(true); } catch (Exception e) { Debug.LogWarning("BLACK GATE: LAN link unavailable: " + e.Message); }
             survey = new QuestSurvey(gate, cam, stage.kit);
+            survey.sample.reportsArenaReady=true;
         }
 
         void UpdateHeadset(float dt)
@@ -62,6 +63,7 @@ namespace BlackGate
                 remote.handValid=pose.fingerValid || pose.handValid;
             }
             stage.Apply(remote, remote.paused ? 0 : dt);
+            survey.sample.readyArenaSeed=stage.RogueArenaReady && remote.rogue!=null ? remote.rogue.seed : 0;
             remote.draftFocus=focus;
             float hurt=remote.hunt?.hurtAt ?? -100;
             if(!remote.paused && hurt>=0 && hurt!=feltHuntHit && remote.cueTime-hurt<.22f)

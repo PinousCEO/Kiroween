@@ -19,7 +19,7 @@ palette={
     "Recall":("GRAVITY",(188,148,255)), "Reservoir":("RESTORE",(76,227,196)), "Surge":("POWER",(252,141,177)),
     "Ward":("GUARD",(178,224,132)), "Lance":("HARPOON",(116,245,197)), "Fan":("REPEL",(255,166,75)),
     "Nova":("COLLAPSE",(255,131,192)), "Echo":("SOUL ORDNANCE",(180,155,255)), "Mine":("TRAP",(255,208,98)),
-    "Leech":("SIPHON",(254,95,125)), "Aegis":("REFLECT",(144,217,255))
+    "Leech":("SIPHON",(254,95,125)), "Aegis":("REFLECT",(144,217,255)), "Glaive":("RETURN",(132,246,214))
 }
 assert len(cards)==len(ids) and set(palette)==set(ids)
 def font(name,px):return ImageFont.truetype(str(FONTS/("Plex"+name+".ttf")),px)
@@ -149,6 +149,13 @@ def styled(im,k,accent):
             path(im,[("M",(273-i*7,278+i*3)),("C",(246,322+i*8,209,277+i*7,178+i*5,341-i*5))],
                  None,light if i==1 else accent,3)
         star(draw,315,247,12,light)
+    elif ids[k]=="Glaive":
+        path(im,[("M",(313,146)),("C",(154,137,122,306,300,336)),
+            ("C",(212,292,223,202,313,146)),("Z",())],accent,light,4)
+        path(im,[("M",(309,153)),("C",(212,159,166,275,283,323))],None,light,4)
+        path(im,[("M",(171,298)),("C",(95,261,352,139,348,217)),
+            ("C",(348,235,334,245,317,258))],None,light,3)
+        star(draw,315,259,15,light);star(draw,171,298,8,accent)
     elif ids[k]=="Aegis":
         outer=[(256,141),(324,189),(324,269),(256,337),(188,269),(188,189)]
         inner=[(256,165),(306,199),(305,260),(256,310),(207,261),(206,198)]
@@ -208,6 +215,14 @@ def card(k):
     for x in [37,475]:
         d.line([(x,439),(x,668)],fill=(157,127,92),width=1)
     im.save(OUT/(ids[k]+'.png'),optimize=True)
+if __name__=="__main__":
+    import argparse
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--only",nargs="+",choices=ids,help="Regenerate only these card faces.")
+    selected=parser.parse_args().only
+    if selected:
+        for name in selected:card(ids.index(name))
+        raise SystemExit(0)
 for k in range(len(cards)):card(k)
 for mode,phrase in [('Hands','AIM  /  PINCH OR PRESS TRIGGER'),('Desktop','CLICK A SPELL   /   1   2   3')]:
     im=Image.new('RGB',(768,78),(33,24,47));d=ImageDraw.Draw(im)

@@ -29,6 +29,9 @@ namespace BlackGate
         SwarmStage swarm;
         RogueStage rogue;
         RogueDraft draft;
+        RogueOpeningPanel openingPanel;
+        int firstOpeningFrame=-1;
+        public bool RogueArenaReady => rogue!=null && (draft!=null || !headset && preview==null);
         public static bool SteadyLight;      // look-development renders: no flicker, no blackout
 
         /// <param name="headset">true on the Quest: only the room half exists and the real room is the backdrop.</param>
@@ -77,10 +80,18 @@ namespace BlackGate
 
         public void Apply(GateWire wire, float dt)
         {
-            if (draft == null && (headset || preview != null) && wire.rogue?.phase == RoguePhase.Draft)
+            bool opening=wire.rogue?.phase==RoguePhase.Opening;
+            bool standby=wire.casual && wire.rogueSurvey && wire.cue==(int)Cue.None && wire.rogue==null;
+            if (!headset && openingPanel==null && (opening || standby))
+                openingPanel=new RogueOpeningPanel(kit,gate.frame);
+            openingPanel?.Apply(wire,opening,standby);
+            if (opening && firstOpeningFrame<0) firstOpeningFrame=Time.frameCount;
+            else if (!opening) firstOpeningFrame=-1;
+            bool warm=!opening || Time.frameCount!=firstOpeningFrame;
+            if (draft == null && (headset || preview != null) && warm && (opening || wire.rogue?.phase == RoguePhase.Draft))
                 draft = new RogueDraft(kit,gate.frame);
             draft?.Apply(wire);
-            if (wire.rogue != null && rogue == null) rogue = new RogueStage(kit,gate.frame,!headset,headset || preview != null);
+            if (wire.rogue != null && rogue == null && warm) rogue = new RogueStage(kit,gate.frame,!headset,headset || preview != null);
             rogue?.Apply(wire);
             if (wire.rogue == null && (wire.Is(Cue.GhostPortal) || wire.Is(Cue.GhostHunt)) && portal == null)
                 portal = new GhostPortal(kit, gate.frame, !headset, headset || preview != null);
@@ -134,7 +145,7 @@ namespace BlackGate
         }
 
         public string Describe() => watcher[0].Describe();
-        public void Dispose() { draft?.Dispose(); rogue?.Dispose(); swarm?.Dispose(); portal?.Dispose(); kit.Dispose(); }
+        public void Dispose() { openingPanel?.Dispose(); draft?.Dispose(); rogue?.Dispose(); swarm?.Dispose(); portal?.Dispose(); kit.Dispose(); }
     }
 
     /// <summary>

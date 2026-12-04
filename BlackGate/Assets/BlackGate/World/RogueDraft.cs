@@ -157,18 +157,22 @@ namespace BlackGate
         public void Apply(GateWire w)
         {
             var run=w.rogue;
-            bool open=w.Is(Cue.RogueRun) && !w.paused && run!=null && run.phase==RoguePhase.Draft
+            bool revealing=run!=null && run.phase==RoguePhase.Opening;
+            bool open=w.Is(Cue.RogueRun) && !w.paused && run!=null && (revealing || run.phase==RoguePhase.Draft)
                 && run.choices!=null && run.choices.Length==slots.Length;
-            if(root.gameObject.activeSelf!=open) root.gameObject.SetActive(open);
+            bool visible=open && (!revealing || run.openingReady);
+            if(root.gameObject.activeSelf!=visible) root.gameObject.SetActive(visible);
             if(!open) return;
             float width=Width(w.size);
             Transform bombSlot=null;
             for(int i=0;i<slots.Length;i++)
             {
                 var t=slots[i];
+                float unfurl=revealing ? (run.openingReady ? RogueOpening.CardReveal(i,w.cueTime-run.phaseAt) : 0) : 1;
+                if(t.gameObject.activeSelf!=(unfurl>0)) t.gameObject.SetActive(unfurl>0);
                 t.localPosition=Center(i,w.size);
-                t.localRotation=Rotation(i);
-                t.localScale=Vector3.one*width;
+                t.localRotation=Rotation(i)*Quaternion.Euler(0,(1-unfurl)*74,0);
+                t.localScale=Vector3.one*(width*unfurl);
                 var id=run.choices[i];
                 bool isBomb=id==(int)RogueAugment.Echo;
                 if(isBomb)bombSlot=t;
@@ -196,6 +200,7 @@ namespace BlackGate
                 instructionInk.mainTexture=desktopInstructions?desktop:hands;
             }
             instruction.localPosition=Center(1,w.size)+Vector3.down*(width*.90f);
+            if(instruction.gameObject.activeSelf==revealing) instruction.gameObject.SetActive(!revealing);
             instruction.localScale=new Vector3(width*2,width*.17f,1);
         }
 
