@@ -31,9 +31,10 @@ namespace BlackGate
         public byte[] Rgba { get; private set; }
         Vector3 offset = new Vector3(-.0324f,-.0171f,.0632f);
         Quaternion lensRotation = new Quaternion(.09908f,.00403f,.00083f,.99507f);
-        bool lensRead, restarted, reenable, cameraAsked, sceneAsked;
+        bool lensRead, restarted, reenable, cameraAsked, cameraGrantSeen, sceneAsked;
         float noFrameSince=-1;
         public bool CameraDenied { get; private set; }
+        public bool DepthDenied { get; private set; }
         const string HeadsetCamera = "horizonos.permission.HEADSET_CAMERA", Scene = "com.oculus.permission.USE_SCENE";
 
         public QuestLens(Camera head)
@@ -46,14 +47,30 @@ namespace BlackGate
         public bool RequestCamera()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            if (Permission.HasUserAuthorizedPermission(HeadsetCamera) || Permission.HasUserAuthorizedPermission(Permission.Camera))
-            { CameraDenied=false; return true; }
+            // MetaOpenXRCameraSubsystem.Start tests this exact Horizon permission. The normal
+            // Android camera grant by itself cannot initialize the Quest passthrough image stream.
+            if (Permission.HasUserAuthorizedPermission(HeadsetCamera))
+            {
+                if (cameraAsked && !cameraGrantSeen && manager && manager.isActiveAndEnabled)
+                {
+                    // The provider remembers NoPermission from its first Start. Recheck the new
+                    // grant immediately; the passthrough layer is restored in the same frame.
+                    manager.enabled=false;
+                    manager.enabled=true;
+                    Debug.Log("KIROWEEN monitor scan: headset camera grant confirmed; camera subsystem restarted.");
+                }
+                cameraGrantSeen=true; CameraDenied=false;
+                return true;
+            }
+            if(cameraGrantSeen) { cameraGrantSeen=false; cameraAsked=false; }
             if (!cameraAsked)
             {
                 cameraAsked=true;
                 var callback=new PermissionCallbacks();
-                callback.PermissionDenied += _ => CameraDenied=true;
-                Permission.RequestUserPermissions(new[] { HeadsetCamera, Permission.Camera },callback);
+                callback.PermissionDenied += permission => CameraDenied=permission==HeadsetCamera;
+                callback.PermissionRequestDismissed += permission => CameraDenied=permission==HeadsetCamera;
+                Debug.Log("KIROWEEN monitor scan: requesting horizonos.permission.HEADSET_CAMERA");
+                Permission.RequestUserPermission(HeadsetCamera,callback);
             }
 #else
             CameraDenied=true;
@@ -61,13 +78,22 @@ namespace BlackGate
             return false;
         }
 
-        public void RequestDepth()
+        public bool RequestDepth(bool promptIfMissing=false)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            if (!rays || rays.enabled) return;
-            if (Permission.HasUserAuthorizedPermission(Scene)) rays.enabled=true;
-            else if (!sceneAsked) { sceneAsked=true; Permission.RequestUserPermission(Scene); }
+            if (!rays) { DepthDenied=true; return false; }
+            if (Permission.HasUserAuthorizedPermission(Scene))
+            { rays.enabled=true; DepthDenied=false; return true; }
+            if (promptIfMissing && !sceneAsked)
+            {
+                sceneAsked=true;
+                var callback=new PermissionCallbacks();
+                callback.PermissionDenied += permission => DepthDenied=permission==Scene;
+                callback.PermissionRequestDismissed += permission => DepthDenied=permission==Scene;
+                Permission.RequestUserPermission(Scene,callback);
+            }
 #endif
+            return false;
         }
 
         public bool Depth(Vector3 from, Vector3 toward, float maximum, out Vector3 point)

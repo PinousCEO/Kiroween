@@ -1,5 +1,5 @@
 // From the repository root: dotnet run --project Tools/MonitorChecks -c Release
-// Compiles the actual ScreenFinder and QuestMonitorScan with a virtual clock and on-device inputs.
+// Compiles ScreenFinder, QuestMonitorScan and QuestHandPointer with synthetic device inputs.
 namespace BlackGate;
 
 internal static class Checks
@@ -93,8 +93,21 @@ internal static class Checks
         });
         RunScan("PC cancellation",r=>{ r.Advance(.1f); r.pc.scanDismissed=true; r.CheckFallback(.2f); });
         RunScan("camera permission denied",r=>{ r.lens.Allowed=false; r.CheckFallback(.2f); });
+        RunScan("Horizon camera dialog can remain open before granting",r=>{
+            r.lens.CameraDialogOpen=true;
+            Reject(r.Advance(35)); Expect(r.scanner.Level==0 && r.lens.ReadCount==0 && !r.scanner.Manual);
+            r.lens.CameraDialogOpen=false;
+            Expect(r.Advance(3) && r.boundary.Commits==1);
+        });
+        RunScan("known screen dimensions work without spatial permission",r=>{
+            r.lens.DepthAvailable=false;
+            Expect(r.Advance(3) && r.boundary.Commits==1 && !r.lens.DepthRequested);
+            Reject(r.scanner.DeskPoint(out _));
+            Expect(r.lens.DepthRequested && !r.scanner.Manual);
+        });
         RunScan("camera returns no images",r=>{ r.lens.FramesAvailable=false; r.CheckFallback(9); });
 
+        HandPointerChecks.Run(Run);
         Console.WriteLine($"{passed} passed, {failed} failed");
         return failed==0 ? 0 : 1;
     }

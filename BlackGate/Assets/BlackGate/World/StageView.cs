@@ -27,6 +27,7 @@ namespace BlackGate
         bool archiveBuilt;
         GhostPortal portal;
         GhostHouseVisitors visitors;
+        GhostHouseMouth houseMouth;
         SwarmStage swarm;
         RogueStage rogue;
         RogueDraft draft;
@@ -89,6 +90,9 @@ namespace BlackGate
             if (!headset && openingPanel==null && (opening || title || standby))
                 openingPanel=new RogueOpeningPanel(kit,gate.frame);
             openingPanel?.Apply(wire,opening,standby);
+            if(houseMouth==null && (opening || title) && wire.rogue.titleStarted)
+                houseMouth=new GhostHouseMouth(kit,gate.frame,!headset,headset || preview!=null);
+            houseMouth?.Apply(wire,DrawingCourtCapture);
             if (opening && firstOpeningFrame<0) firstOpeningFrame=Time.frameCount;
             else if (!opening) firstOpeningFrame=-1;
             bool warm=!opening || Time.frameCount!=firstOpeningFrame;
@@ -97,10 +101,10 @@ namespace BlackGate
             draft?.Apply(wire);
             if (wire.rogue != null && rogue == null && warm) rogue = new RogueStage(kit,gate.frame,!headset,headset || preview != null);
             rogue?.Apply(wire);
-            if(visitors==null && (headset || preview!=null) && wire.rogue!=null && wire.rogue.titleStarted
-                && (wire.rogue.phase==RoguePhase.Title || opening))
-                visitors=new GhostHouseVisitors(kit,gate.frame);
-            visitors?.Apply(wire);
+            if(visitors==null && wire.rogue!=null && wire.rogue.titleStarted
+                && ((headset || preview!=null) && title || opening))
+                visitors=new GhostHouseVisitors(kit,gate.frame,!headset,headset || preview!=null);
+            visitors?.Apply(wire,dt);
             if (wire.rogue == null && (wire.Is(Cue.GhostPortal) || wire.Is(Cue.GhostHunt)) && portal == null)
                 portal = new GhostPortal(kit, gate.frame, !headset, headset || preview != null);
             portal?.Apply(wire);
@@ -153,7 +157,7 @@ namespace BlackGate
         }
 
         public string Describe() => watcher[0].Describe();
-        public void Dispose() { visitors?.Dispose(); openingPanel?.Dispose(); draft?.Dispose(); rogue?.Dispose(); swarm?.Dispose(); portal?.Dispose(); kit.Dispose(); }
+        public void Dispose() { houseMouth?.Dispose(); visitors?.Dispose(); openingPanel?.Dispose(); draft?.Dispose(); rogue?.Dispose(); swarm?.Dispose(); portal?.Dispose(); kit.Dispose(); }
     }
 
     /// <summary>

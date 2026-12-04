@@ -143,8 +143,11 @@ function Start-Kiroween {
                         }
                     }
                     if ($shouldLaunch -and (Test-HeadsetWorn $adb $quest.Serial)) {
-                        & $adb -s $quest.Serial shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n 'com.pinous.blackgate.quest/com.unity3d.player.UnityPlayerGameActivity' | Out-Null
-                        if ($LASTEXITCODE -eq 0) { $shouldLaunch = $false; 'Quest game start requested.' | Add-Content -LiteralPath $log }
+                        $activity = @(& $adb -s $quest.Serial shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n 'com.pinous.blackgate.quest/com.unity3d.player.UnityPlayerGameActivity')
+                        if ($LASTEXITCODE -eq 0 -and $activity -match '^Status: ok') {
+                            $shouldLaunch = $false
+                            'Quest game activity started.' | Add-Content -LiteralPath $log
+                        }
                     }
                 }
                 $lastErrorText = ''

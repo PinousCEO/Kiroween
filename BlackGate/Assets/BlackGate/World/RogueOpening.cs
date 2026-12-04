@@ -6,7 +6,7 @@ namespace BlackGate
     // Shared by the authority, both render cameras and the card hit volumes.
     public static class RogueOpening
     {
-        public const float Duration=4.40f, Flight=1.65f;
+        public const float Duration=5.65f, Flight=1.55f;
         public const string CourtCapture="RogueOpening/CourtStandby";
         public const string TitleFolder="RogueOpening/Title05/";
         public const string TitleCourt=TitleFolder+"Court";
@@ -28,7 +28,17 @@ namespace BlackGate
             var uv=new Vector2(hit.x/size.x,hit.y/size.y);
             return StartPlaque.Contains(Vector2.one*.5f+Vector2.Scale(uv,TitleUVScale(size.x/size.y)));
         }
-        public static float Depart(int slot) => 1.12f+.23f*slot;
+        // Pinching can briefly fold the index ray away from the small plaque.
+        // Looking at that same plaque is a fallback; the caller still requires a new pinch.
+        public static bool StartFocus(HeadSample pose,bool pressed)
+        {
+            if (!pose.tracked) return false;
+            if (pressed && pose.selectRayValid && StartHit(pose.selectOrigin,pose.selectDirection,pose.size)) return true;
+            if (!pressed && pose.fingerValid && StartHit(pose.finger,pose.fingerForward,pose.size)) return true;
+            if (!pressed && !pose.fingerValid && pose.handValid && StartHit(pose.hand,pose.handForward,pose.size)) return true;
+            return StartHit(pose.eye,pose.forward,pose.size);
+        }
+        public static float Depart(int slot) => 3.15f+.20f*slot;
         public static float CardReveal(int slot,float age) =>
             Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,.43f,age-Depart(slot)-Flight));
 
@@ -236,8 +246,13 @@ namespace BlackGate
             }
             if(!courtOverlay) return;
             courtOverlay.enabled=show;
-            if(!show) return;
-            // PlaceCameras restores the usual base mask each frame.
+            if(!show)
+            {
+                // A direct render can cross the fade between two Update calls.
+                // Restore the base camera as soon as its overlay relinquishes the pane.
+                pcCam.cullingMask|=1<<GlassComposite.Layer;
+                return;
+            }
             pcCam.cullingMask&=~(1<<GlassComposite.Layer);
             courtOverlay.nearClipPlane=pcCam.nearClipPlane;
             courtOverlay.farClipPlane=pcCam.farClipPlane;
@@ -250,17 +265,38 @@ namespace BlackGate
     {
         void DrawOpeningWisps(GateWire w,float age)
         {
+            if(w.rogue.titleStarted && age<GhostHouseFlight.Departed)
+            {
+                // Sample the same trajectories as the bodies instead of keeping
+                // local trail history; catch-up snapshots and both eyes agree.
+                for(int i=0;i<GhostHouseFlight.Count;i++)
+                {
+                    float flight=GhostHouseFlight.Flight(i,age);
+                    float tailLife=1-Mathf.InverseLerp(.12f,.63f,age-GhostHouseFlight.CrossAge(i));
+                    if(flight<=0 || tailLife<=0)continue;
+                    Color tint=GhostHouseFlight.Accent(i);
+                    for(int j=0;j<corePath.Length;j++)
+                    {
+                        float lag=.25f*(1-j/(float)(corePath.Length-1));
+                        corePath[j]=GhostHouseFlight.Position(i,w.cueTime-lag,w.seat,w.size,age-lag);
+                    }
+                    float width=Mathf.Min(w.size.x,w.size.y)*.025f*Mathf.SmoothStep(0,1,flight/.20f);
+                    Strip(corePath,width,tint,.78f*tailLife);
+                    Strip(corePath,width*.30f,Pearl,.80f*tailLife);
+                }
+            }
             var choices=w.rogue.choices;
             if(choices==null) return;
             float scale=Mathf.Min(w.size.x*.82f,w.size.y);
             for (int slot=0;slot<Mathf.Min(3,choices.Length);slot++)
             {
-                if((uint)choices[slot]>=(uint)RogueRun.CardCount) continue;
-                Color ink=RogueRun.CardInk((RogueAugment)choices[slot]);
+                int id=w.rogue.OfferedCard(slot);
+                if(!RogueRun.IsDraftCard(id)) continue;
+                Color ink=RogueRun.CardInk((RogueAugment)id);
                 float flight=(age-RogueOpening.Depart(slot))/RogueOpening.Flight;
                 if(flight<0)
                 {
-                    float kindle=Mathf.SmoothStep(0,1,(age-.20f-slot*.12f)/.42f);
+                    float kindle=Mathf.SmoothStep(0,1,(age-2.98f-slot*.12f)/.35f);
                     Vector3 source=RogueOpening.WispPosition(slot,0,w.size);
                     Glow(source,scale*.069f*kindle,Alpha(ink,.73f*kindle));
                     Glow(source,scale*.030f*kindle,Alpha(Pearl,kindle));

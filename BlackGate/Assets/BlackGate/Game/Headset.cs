@@ -61,12 +61,12 @@ namespace BlackGate
             remote.palm = survey.sample.palm;
             remote.palmForward = survey.sample.palmForward;
             remote.palmValid = survey.sample.palmValid;
+            survey.ApplyLocalFingertips(remote);
             var focus=remote.draftFocus;
             if(!remote.paused && remote.rogue?.phase==RoguePhase.Draft)
             {
                 var pose=survey.sample;
-                remote.draftFocus=pose.fingerValid ? RogueDraft.Hit(pose.finger,pose.fingerForward,pose.size)
-                    : pose.handValid ? RogueDraft.Hit(pose.hand,pose.handForward,pose.size) : -1;
+                remote.draftFocus=RogueDraft.Selection(pose,false);
                 remote.hand=pose.fingerValid ? pose.finger : pose.hand;
                 remote.handForward=pose.fingerValid ? pose.fingerForward : pose.handForward;
                 remote.handValid=pose.fingerValid || pose.handValid;
@@ -109,7 +109,7 @@ namespace BlackGate
         readonly Vector3[] corners = new Vector3[4];
         readonly List<XRInputSubsystem> origins = new List<XRInputSubsystem>();
         readonly TextMesh guide;
-        readonly Transform tip, outline;
+        readonly Transform tip, outline, uiPointer;
         readonly Transform[] edges = new Transform[4];
         int step;
         bool held, resetHeld;
@@ -117,6 +117,7 @@ namespace BlackGate
         int cornerHand=-1;
         float nextDeskProbe, deskProbeUntil, measureAt, lastPcAt;
         double suspendedAt=-1;
+        double originAnnouncementsUntil;
         bool selectionHeld, triggerHeld, gripHeld, switchButtonArmed;
         readonly bool[] switchPinchArmed=new bool[2];
         struct GripSource
@@ -181,8 +182,25 @@ namespace BlackGate
             nextSpellSwitch=Time.unscaledTime+.30f;
         }
         readonly RecallPull[] pulls = { new RecallPull(), new RecallPull() };
-        int castingHand, fingerHand;
-        readonly Vector3[] openFinger = new Vector3[2], openDirection = new Vector3[2];
+        int castingHand, uiHand, lastHands=-1;
+        readonly QuestHandPointer[] uiHands={new QuestHandPointer(),new QuestHandPointer()};
+        int titleTipsMask;
+        Vector3 leftTip,rightTip;
+        public void ApplyLocalFingertips(GateWire view)
+        {
+            view.titleTipsMask=sample.tracked?titleTipsMask:0;
+            view.titleLeftTip=leftTip; view.titleRightTip=rightTip;
+            if(view.rogue?.phase==RoguePhase.Title)
+            { view.eye=sample.eye; view.forward=sample.forward; }
+        }
+        bool IndexPoint(XRHand hand,Transform origin,out Vector3 local)
+        {
+            local=default;
+            if(!hand.isTracked || !hand.GetJoint(XRHandJointID.IndexTip).TryGetPose(out var tipPose)) return false;
+            local=gate.frame.InverseTransformPoint(origin.TransformPoint(tipPose.position));
+            return true;
+        }
+        readonly Vector3[] openDirection = new Vector3[2];
         readonly float[] openAt = { -10f, -10f };
         readonly PalmStroke[] strokes={ new PalmStroke(),new PalmStroke() };
         float castReady, findHandsAt;
@@ -192,64 +210,44 @@ namespace BlackGate
             sample.castOrigin=from; sample.castDirection=dir; sample.castSerial++;
             castReady=Time.unscaledTime+.22f;
         }
-        bool SampleHand(int index, XRHand hand, Transform origin, bool prefer, out bool pinch)
+        bool SampleHand(int index,XRHand hand,Transform origin,bool prefer)
         {
-            pinch = false;
-            if (!sample.tracked || !hand.isTracked || !hand.GetJoint(XRHandJointID.Wrist).TryGetPose(out var wrist))
+            var pointer=uiHands[index];
+            Pose wrist=default;
+            bool wristTracked=hand.isTracked && hand.GetJoint(XRHandJointID.Wrist).TryGetPose(out wrist);
+            if(!sample.tracked || (!wristTracked && !pointer.Valid))
             {
-                strokes[index].Reset(); pulls[index].Reset(); openAt[index]=-10; switchPinchArmed[index]=false; return false;
+                strokes[index].Reset(); pulls[index].Reset(); openAt[index]=-10; switchPinchArmed[index]=false;
+                return false;
             }
-            Vector3 handPos = gate.frame.InverseTransformPoint(origin.TransformPoint(wrist.position));
-            Vector3 palm = hand.GetJoint(XRHandJointID.Palm).TryGetPose(out var joint)
-                ? gate.frame.InverseTransformPoint(origin.TransformPoint(joint.position)) : handPos;
-            Vector3 finger = palm, forward = (palm - handPos).normalized;
-            bool aimed = hand.GetJoint(XRHandJointID.IndexProximal).TryGetPose(out var knuckle)
-                    & hand.GetJoint(XRHandJointID.IndexTip).TryGetPose(out var tip);
-            bool raised = palm.y >= sample.eye.y - .40f;
-            bool switching=false;
-            if (aimed)
+            var handPos=gate.frame.InverseTransformPoint(wristTracked ? origin.TransformPoint(wrist.position) : pointer.RawPosition);
+            var palm=handPos;
+            if(hand.isTracked && hand.GetJoint(XRHandJointID.Palm).TryGetPose(out var joint))
+                palm=gate.frame.InverseTransformPoint(origin.TransformPoint(joint.position));
+            var forward=pointer.Valid ? gate.frame.InverseTransformDirection(pointer.Forward) : (palm-handPos).normalized;
+            bool raised=palm.y>=sample.eye.y-.40f, pinch=pointer.Pinched;
+            bool switching=raised && pointer.MiddlePinch && !pinch;
+            if(!raised || !pointer.CanPinch || pinch) switchPinchArmed[index]=false;
+            else if(!pointer.MiddlePinch) switchPinchArmed[index]=true;
+            else if(switchPinchArmed[index])
             {
-                // Keep the pointing ray stable when the fingertip bends for the selection pinch.
-                bool hasThumb=hand.GetJoint(XRHandJointID.ThumbTip).TryGetPose(out var thumb);
-                float indexGap=hasThumb?Vector3.Distance(thumb.position,tip.position):float.PositiveInfinity;
-                pinch = indexGap < .025f;
-                if(raised && hasThumb && hand.GetJoint(XRHandJointID.MiddleTip).TryGetPose(out var middle))
-                {
-                    float middleGap=Vector3.Distance(thumb.position,middle.position);
-                    switching=middleGap<.023f && indexGap>.035f;
-                    if(middleGap>.038f)switchPinchArmed[index]=true;
-                    else if(switching && switchPinchArmed[index])
-                    { switchPinchArmed[index]=false; SwitchSpell(); }
-                    else if(pinch)switchPinchArmed[index]=false;
-                }
-                else switchPinchArmed[index]=false;
-                finger = gate.frame.InverseTransformPoint(origin.TransformPoint(tip.position));
-                Vector3 axis = pinch && hand.GetJoint(XRHandJointID.IndexIntermediate).TryGetPose(out var mid)
-                    ? mid.position - knuckle.position : tip.position - knuckle.position;
-                forward = gate.frame.InverseTransformDirection(origin.TransformDirection(axis)).normalized;
-                // Wider release threshold prevents a trembling thumb from releasing a bomb.
-                ref var source=ref gripSources[index];
-                source.valid=hasThumb && forward.sqrMagnitude>.5f;
-                source.pressed=indexGap < (gripOwner==index ? .038f : .025f);
-                source.palm=palm;
-                source.aim=forward;
-                source.startAim=Time.unscaledTime-openAt[index]<.16f ? openDirection[index] : forward;
+                switchPinchArmed[index]=false;
+                if(!consumeGesture) SwitchSpell();
             }
-            else switchPinchArmed[index]=false;
-            float now = Time.unscaledTime;
-            if (aimed && !pinch && forward.sqrMagnitude > .5f)
-            { openFinger[index]=finger; openDirection[index]=forward; openAt[index]=now; }
-            if (!consumeGesture && raised && !pinch && !switching && strokes[index].Sample(handPos, sample.eye, now, out var thrust))
-            { castingHand = index; RecordStroke(palm, thrust); prefer = true; }
-            if (!raised || pinch || switching) strokes[index].Reset();
-            if (!consumeGesture && pulls[index].Sample(handPos, sample.eye, now, pinch && raised))
-            { sample.recallSerial++; castingHand = index; prefer = true; }
-            if (prefer || pinch)
-            {
-                sample.palm = palm; sample.palmForward = forward; sample.palmValid = raised;
-                if (aimed && forward.sqrMagnitude > .5f)
-                { fingerHand = index; sample.finger = finger; sample.fingerForward = forward; sample.fingerValid = true; }
-            }
+            var now=Time.unscaledTime;
+            ref var source=ref gripSources[index];
+            source.valid=pointer.CanPinch && pointer.Valid;
+            source.pressed=pinch;
+            source.palm=palm; source.aim=forward;
+            source.startAim=now-openAt[index]<.16f ? openDirection[index] : forward;
+            if(pointer.Valid && !pinch) { openDirection[index]=forward; openAt[index]=now; }
+            if(!consumeGesture && raised && !pinch && !switching && strokes[index].Sample(handPos,sample.eye,now,out var thrust))
+            { castingHand=index; RecordStroke(palm,thrust); prefer=true; }
+            if(!raised || pinch || switching)strokes[index].Reset();
+            if(!consumeGesture && pulls[index].Sample(handPos,sample.eye,now,pinch && raised))
+            { sample.recallSerial++; castingHand=index; prefer=true; }
+            if(prefer || pinch)
+            { sample.palm=palm; sample.palmForward=forward; sample.palmValid=raised && forward.sqrMagnitude>.5f; }
             return true;
         }
         readonly List<XRHandSubsystem> hands = new List<XRHandSubsystem>();
@@ -272,6 +270,7 @@ namespace BlackGate
         public QuestSurvey(GateBoundary gate, Camera cam, Kit kit)
         {
             this.gate = gate; this.cam = cam;
+            OnSessionResume();
             scan=new QuestMonitorScan(gate,cam);
             var label = new GameObject("Survey instructions");
             label.transform.SetParent(cam.transform, false);
@@ -282,6 +281,8 @@ namespace BlackGate
             guide.anchor = TextAnchor.MiddleCenter; guide.alignment = TextAlignment.Center; guide.fontSize = 48; guide.characterSize = 0.0075f; guide.color = new Color(0.75f, 0.95f, 0.88f);
             var marker = kit.Mat("lamp_cold");
             tip = kit.Box(null, "Controller tip", Vector3.zero, Vector3.one * 0.012f, marker, Realm.RoomLayer, Realm.RoomLight, false);
+            uiPointer=kit.Box(gate.frame,"Hand pointer",Vector3.zero,Vector3.one*.006f,marker,Realm.RoomLayer,Realm.RoomLight,false);
+            uiPointer.gameObject.SetActive(false);
             outline = Kit.Node(gate.frame, "Measured picture", Vector3.zero, Realm.RoomLayer);
             for (int i = 0; i < 4; i++) edges[i] = kit.Box(outline, "Edge", Vector3.zero, Vector3.one * 0.003f, marker, Realm.RoomLayer, Realm.RoomLight, false);
             outline.gameObject.SetActive(false);
@@ -292,8 +293,14 @@ namespace BlackGate
 
         void OnOrigin(XRInputSubsystem o)
         {
+            // Quest announces the same space repeatedly while OpenXR starts or resumes.
+            if (Time.realtimeSinceStartupAsDouble < originAnnouncementsUntil) return;
             if(Complete || step>0)Debug.Log("KIROWEEN monitor scan: tracking origin changed; measuring screen again");
             RestartSurvey();
+        }
+        public void OnSessionResume()
+        {
+            originAnnouncementsUntil=Time.realtimeSinceStartupAsDouble+6.0;
         }
         void RestartSurvey()
         {
@@ -306,12 +313,13 @@ namespace BlackGate
         {
             sample.tracked=false; sample.scanLevel=0; guide.text="";
             tip.gameObject.SetActive(false);
+            uiPointer.gameObject.SetActive(false);
             if (!Complete && scan.Level>0) scan.Reset();
         }
         public void SuspendTracking()
         {
             if (suspendedAt<0) suspendedAt=Time.realtimeSinceStartupAsDouble;
-            sample.tracked=false; sample.scanLevel=0;
+            sample.tracked=false; sample.scanLevel=0; titleTipsMask=0;
             if (!Complete && scan.Level>0) scan.Reset();
         }
         public void Dispose()
@@ -390,8 +398,8 @@ namespace BlackGate
             Vector3 point = posed ? origin.TransformPoint(pos) : Vector3.zero;
             Vector3 aim = posed ? origin.TransformDirection(rot * Vector3.forward) : Vector3.forward;
             // XR hands/subsystems can start after the scene. Discover them before first-run input is needed.
-            if(hands.Count==0 && Time.unscaledTime>=findHandsAt)
-            { SubsystemManager.GetSubsystems(hands); findHandsAt=Time.unscaledTime+1; }
+            if(Time.unscaledTime>=findHandsAt)
+            { hands.Clear(); SubsystemManager.GetSubsystems(hands); findHandsAt=Time.unscaledTime+1; }
             if(origins.Count==0 && Time.unscaledTime>=measureAt)
             {
                 measureAt=Time.unscaledTime+1;
@@ -482,37 +490,63 @@ namespace BlackGate
             bool switchButton=hand.TryGetFeatureValue(CommonUsages.primaryButton,out var primaryDown) && primaryDown;
             if(sample.tracked && posed && switchButton && switchButtonArmed)SwitchSpell();
             switchButtonArmed=sample.tracked && posed && !switchButton;
-            bool pinched = false;
             if(sample.tracked && posed && down && !triggerHeld && !consumeGesture) RecordStroke(sample.hand,sample.handForward);
             triggerHeld=down;
             bool sampled=false;
-            foreach (var subsystem in hands)
+            XRHand rightHand=default,leftHand=default;
+            foreach(var subsystem in hands)
             {
-                if (!subsystem.running) continue;
-                int first = castingHand;
-                bool primary = SampleHand(first, first == 0 ? subsystem.rightHand : subsystem.leftHand, origin, true, out bool pinchFirst);
-                bool other = SampleHand(1-first, first == 0 ? subsystem.leftHand : subsystem.rightHand, origin, !primary || !sample.palmValid, out bool pinchOther);
-                pinched = pinchFirst || pinchOther;
-                sampled = true;
-                if (primary || other) break;
+                if(!subsystem.running) continue;
+                rightHand=subsystem.rightHand; leftHand=subsystem.leftHand; sampled=true;
+                if(rightHand.isTracked || leftHand.isTracked)break;
             }
-            if (!sampled)
-                for (int i = 0; i < 2; i++) { strokes[i].Reset(); pulls[i].Reset(); switchPinchArmed[i]=false; }
+            titleTipsMask=0;
+            if(sample.tracked && IndexPoint(leftHand,origin,out leftTip))titleTipsMask|=1;
+            if(sample.tracked && IndexPoint(rightHand,origin,out rightTip))titleTipsMask|=2;
+            uiHands[0].Sample(0,rightHand,origin,cam.transform);
+            uiHands[1].Sample(1,leftHand,origin,cam.transform);
+            int first=castingHand;
+            bool primary=SampleHand(first,first==0?rightHand:leftHand,origin,true);
+            SampleHand(1-first,first==0?leftHand:rightHand,origin,!primary || !sample.palmValid);
             UpdateGrip();
+            int observed=(uiHands[0].Valid?1:0)|(uiHands[1].Valid?2:0)|(sampled?4:0);
+            if(observed!=lastHands)
+            {
+                lastHands=observed;
+                Debug.Log($"KIROWEEN hands: XR joints={sampled}, right={uiHands[0].Valid} left={uiHands[1].Valid}, Meta aim R/L={uiHands[0].Native}/{uiHands[1].Native}");
+            }
+            if(uiHands[1-uiHand].Pressed || (!uiHands[uiHand].Valid && uiHands[1-uiHand].Valid)) uiHand=1-uiHand;
+            var pointer=uiHands[uiHand];
+            bool pinched=uiHands[0].Pinched || uiHands[1].Pinched;
+            if(sample.tracked && pointer.Valid)
+            {
+                sample.fingerValid=true;
+                sample.finger=gate.frame.InverseTransformPoint(pointer.Position);
+                sample.fingerForward=gate.frame.InverseTransformDirection(pointer.Forward);
+            }
             if (consumeGesture && !down && !pinched) consumeGesture=false;
-            bool select = sample.tracked && !consumeGesture && (down || pinched);
-            if (select && !selectionHeld)
+            bool controller=down && posed;
+            if (sample.tracked && !consumeGesture && (pointer.Pressed || (controller && !selectionHeld)))
             {
                 sample.selectSerial++;
-                sample.selectRayValid = down ? posed : sample.fingerValid;
-                sample.selectOrigin = down ? sample.hand : sample.finger;
-                sample.selectDirection = down ? sample.handForward : sample.fingerForward;
-                // Closing a pinch bends the index finger. Commit the last open ray of
-                // the selecting hand so the card does not change under the user's fingers.
-                if (!down && Time.unscaledTime-openAt[fingerHand] < .16f)
-                { sample.selectOrigin=openFinger[fingerHand]; sample.selectDirection=openDirection[fingerHand]; }
+                sample.selectRayValid=true;
+                sample.selectOrigin=pointer.Pressed ? sample.finger : sample.hand;
+                sample.selectDirection=pointer.Pressed ? sample.fingerForward : sample.handForward;
+                Debug.Log($"KIROWEEN select: {sample.selectSerial} source={(pointer.Pressed?(uiHand==0?"right pinch":"left pinch"):"trigger")} nativeAim={pointer.Native}");
             }
-            selectionHeld = select;
+            selectionHeld=controller;
+            var phase=remote?.rogue?.phase;
+            bool menu=phase==RoguePhase.Title || phase==RoguePhase.Draft || phase==RoguePhase.Won || phase==RoguePhase.Lost;
+            bool show=connected && menu && sample.fingerValid && sample.fingerForward.z>.1f;
+            if(show)
+            {
+                float plane=phase==RoguePhase.Draft?RogueDraft.Center(1,gate.size).z-.006f:-.007f;
+                float reach=(plane-sample.finger.z)/sample.fingerForward.z;
+                var hit=sample.finger+sample.fingerForward*reach;
+                show=reach>=0 && Mathf.Abs(hit.x)<gate.size.x*.53f && Mathf.Abs(hit.y)<gate.size.y*.56f;
+                if(show) uiPointer.localPosition=hit;
+            }
+            if(uiPointer.gameObject.activeSelf!=show)uiPointer.gameObject.SetActive(show);
         }
 
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0, v.z);

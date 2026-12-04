@@ -18,7 +18,7 @@ namespace BlackGate
         readonly Vector3[] alternate=new Vector3[4],mean=new Vector3[4];
         int level, count, flipVotes;
         double lastImage=-1;
-        float started=-1, permissionAt=-1, ackAt=-1, nextTry, steady;
+        float started=-1, ackAt=-1, nextTry, steady;
         bool flipped, flipLocked, sawImage;
         Vector3 lastPosition, lastForward;
         public int Level { get; private set; }
@@ -36,7 +36,7 @@ namespace BlackGate
 
         void ResetCapture()
         {
-            Level=0; level=0; count=0; started=-1; permissionAt=-1; ackAt=-1; lastImage=-1; nextTry=0; steady=0; sawImage=false;
+            Level=0; level=0; count=0; started=-1; ackAt=-1; lastImage=-1; nextTry=0; steady=0; sawImage=false;
             lastPosition=head.transform.position; lastForward=head.transform.forward;
             lens.ReleaseFrames();
         }
@@ -60,11 +60,16 @@ namespace BlackGate
             if (!lens.RequestCamera())
             {
                 Guide="Allow headset camera access to locate the PC display.";
-                if (permissionAt<0) permissionAt=Time.unscaledTime;
-                if (lens.CameraDenied || Time.unscaledTime-permissionAt>12f) Fallback("Headset camera access unavailable.");
+                if (lens.CameraDenied) Fallback("Headset camera access declined.");
                 return false;
             }
-            lens.RequestDepth();
+            bool needsDepth=pc.scanWidthM<=.05f || pc.scanHeightM<=.05f;
+            if (!lens.RequestDepth(needsDepth) && needsDepth)
+            {
+                Guide="This display has no physical size. Allow spatial data to measure its distance.";
+                if(lens.DepthDenied) Fallback("Display dimensions and spatial depth unavailable.");
+                return false;
+            }
             float now=Time.unscaledTime;
             if (started<0) { started=now; Debug.Log("KIROWEEN monitor scan: requesting physical display marker"); }
             if (now-started>22f) { Fallback("Couldn't locate the screen."); return false; }
@@ -150,7 +155,6 @@ namespace BlackGate
             else
             {
                 if (pc.scanAspect<=0 || Mathf.Abs(width/height/pc.scanAspect-1)>.07f) return false;
-                lens.RequestDepth();
                 var ray=centre-f.position;
                 if (!lens.Depth(f.position,ray,4f,out var hit)) return false;
                 float scale=Vector3.Distance(f.position,hit)/ray.magnitude;
@@ -187,7 +191,9 @@ namespace BlackGate
         public bool DeskPoint(out Vector3 desk)
         {
             desk=default;
-            lens.RequestDepth();
+            // After the screen lock, the tabletop probe may ask for spatial data once.
+            // Dismissing it simply leaves the provisional desk in use.
+            if(!lens.RequestDepth(true))return false;
             var eye=head.transform.position;
             var bottom=gate.frame.TransformPoint(new Vector3(0,-gate.size.y*.5f,0));
             var middle=Vector3.Lerp(eye,bottom,.70f);

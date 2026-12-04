@@ -9,5 +9,6 @@
   <ItemGroup>
     <Compile Include="../../BlackGate/Assets/BlackGate/Display/ScreenFinder.cs" Link="Production/ScreenFinder.cs" />
     <Compile Include="../../BlackGate/Assets/BlackGate/Game/QuestMonitorScan.cs" Link="Production/QuestMonitorScan.cs" />
+    <Compile Include="../../BlackGate/Assets/BlackGate/Game/QuestHandPointer.cs" Link="Production/QuestHandPointer.cs" />
   </ItemGroup>
 </Project>

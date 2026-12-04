@@ -143,7 +143,19 @@ namespace BlackGate
             new Card("Mirror Aegis","Block in your room. Reflect into the monitor.",SpellKind.Aegis,11),
             new Card("Moon Glaive","Throw a crescent through the glass. Catch its return for mana.",SpellKind.Glaive,12)
         };
-        public static int CardCount => cards.Length;
+        public static int CardCount => cards.Length; // serialized ID span, including retired Gravity Well
+        public static int DraftCount => CardCount-1;
+        public static bool IsDraftCard(int id) => (uint)id<(uint)CardCount && id!=(int)RogueAugment.Recall;
+        public int OfferedCard(int slot)
+        {
+            int id=choices[slot];
+            if(id!=(int)RogueAugment.Recall)return id;
+            // Older snapshots can hold this retired offer. Both peers show and equip
+            // the first distinct active spell without advancing the run's random stream.
+            for(int i=0;i<CardCount;i++)
+                if(IsCastCard(i) && Array.IndexOf(choices,i)<0) return i;
+            return -1;
+        }
         // The selection seals and the wisps which become them have the same ink.
         static readonly Color32[] cardInks = {
             new Color32(255,154,100,255), new Color32(143,230,245,255), new Color32(243,206,107,255),
@@ -210,7 +222,7 @@ namespace BlackGate
         public static bool MovesBetweenRealms(int card)
         {
             var spell=CardSpell(card);
-            return spell==SpellKind.Recall || spell==SpellKind.Lance || spell==SpellKind.Nova || spell==SpellKind.Echo || spell==SpellKind.Aegis || spell==SpellKind.Glaive;
+            return spell==SpellKind.Lance || spell==SpellKind.Nova || spell==SpellKind.Echo || spell==SpellKind.Aegis || spell==SpellKind.Glaive;
         }
         void Draft(float t)
         {
@@ -221,7 +233,7 @@ namespace BlackGate
             for (int i = 0; i < CardCount; i++)
             {
                 if(wave==0 && CardSpell(i)==SpellKind.Bolt)continue;
-                if(i==(int)RogueAugment.Recall && RecallUnlocked)continue;
+                if(!IsDraftCard(i))continue;
                 pool[valid++]=i;
             }
             for (int i = valid - 1; i > 0; i--)
@@ -254,8 +266,9 @@ namespace BlackGate
         public bool Choose(int slot, float t)
         {
             if (phase != RoguePhase.Draft || slot < 0 || slot >= choices.Length) return false;
-            var card = (RogueAugment)choices[slot];
+            var card = (RogueAugment)OfferedCard(slot);
             if((uint)card>=(uint)CardCount)return false;
+            choices[slot]=(int)card;
             pickedSlot=slot;
             if(ranks==null || ranks.Length<CardCount)Array.Resize(ref ranks,CardCount);
             ranks[(int)card]++;
@@ -630,9 +643,12 @@ namespace BlackGate
     public partial class BlackGateGame
     {
         readonly RogueRun[] roguePayload = new RogueRun[1];
-        int rogueLastCast, rogueLastPick, rogueLastRecall, rogueLastSwitch, rogueTestSequence;
+        int rogueLastCast, rogueLastPick, rogueLastSwitch, rogueTestSequence;
         bool resumeRogueInput, gripWasLive;
         int rogueLastGrip, carriedGrip;
+        float lastMenuPinchAt=float.NegativeInfinity;
+        public bool RogueMenuPointer => head!=null && head.tracked && (head.fingerValid || head.handValid);
+        public bool RogueMenuPressed => Time.unscaledTime-lastMenuPinchAt<.85f;
         public int RogueAimedCard { get; private set; } = -1;
         public RogueRun Rogue => s!=null && s.cue==Cue.RogueRun ? roguePayload[0] : null;
 
@@ -649,6 +665,7 @@ namespace BlackGate
                 roguePayload[0].ShowTitle(s.cueTime);
             RecordRogueInput();
             gripWasLive=live;
+            lastMenuPinchAt=float.NegativeInfinity;
             resumeRogueInput=false;
             RogueAimedCard=-1;
         }
@@ -657,7 +674,6 @@ namespace BlackGate
         {
             rogueLastCast=head.castSerial;
             rogueLastPick=head.selectSerial;
-            rogueLastRecall=head.recallSerial;
             rogueLastSwitch=head.spellSwitchSerial;
             rogueLastGrip=head.gripSequence;
         }
@@ -705,6 +721,11 @@ namespace BlackGate
 
         void AimRogueCard(bool selecting)
         {
+            if (live)
+            {
+                RogueAimedCard=RogueDraft.Selection(head,selecting);
+                return;
+            }
             RogueAimedCard=-1;
             bool valid=head.fingerValid || head.handValid;
             Vector3 from=head.fingerValid ? head.finger : head.hand;
@@ -729,12 +750,8 @@ namespace BlackGate
             var mouse=Mouse.current;
             bool hover=RogueMouseRay(out var origin,out var direction) && RogueOpening.StartHit(origin,direction,head.size);
             bool click=hover && mouse!=null && mouse.leftButton.wasPressedThisFrame;
-            bool hasAim=head.fingerValid || head.handValid;
-            var pointer=head.fingerValid ? head.finger : head.hand;
-            var forward=head.fingerValid ? head.fingerForward : head.handForward;
-            bool handHover=live && hasAim && RogueOpening.StartHit(pointer,forward,head.size);
-            bool pinched=live && pick && head.selectRayValid
-                && RogueOpening.StartHit(head.selectOrigin,head.selectDirection,head.size);
+            bool handHover=live && RogueOpening.StartFocus(head,false);
+            bool pinched=live && pick && RogueOpening.StartFocus(head,true);
             run.titleFocus=prepared && (handHover || hover);
             if (armed && (click || pinched || Press(Key.Space)) && run.StartFromTitle(t)) s.Touch();
         }
@@ -809,7 +826,6 @@ namespace BlackGate
             var run=Rogue;
             if (run==null) return;
             bool cast=head.castSerial!=rogueLastCast, pick=head.selectSerial!=rogueLastPick;
-            bool pull=head.recallSerial!=rogueLastRecall;
             bool switchSpell=head.spellSwitchSerial!=rogueLastSwitch;
             bool gripPress=head.gripSequence!=rogueLastGrip;
             RecordRogueInput();
@@ -818,6 +834,8 @@ namespace BlackGate
             gripWasLive=live;
             resumeRogueInput=false;
             float t=s.cueTime;
+            if (live && !ignore && pick && (run.phase==RoguePhase.Title || run.phase==RoguePhase.Draft || run.Over))
+                lastMenuPinchAt=Time.unscaledTime;
             if (run.phase==RoguePhase.Title)
             {
                 TickRogueTitle(run,t,pick,ignore);
@@ -871,11 +889,6 @@ namespace BlackGate
                 mouse!=null && mouse.leftButton.wasPressedThisFrame)
             {
                 run.CatchGlaive(t);
-                return;
-            }
-            if (pull || !live && (Press(Key.Q) || mouse!=null && mouse.rightButton.wasPressedThisFrame))
-            {
-                run.Recall(t,head);
                 return;
             }
             if (cast)

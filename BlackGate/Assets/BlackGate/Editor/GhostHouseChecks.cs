@@ -8,10 +8,13 @@ namespace BlackGate.EditorTools
         static void VerifyGhostHouseVisitors()
         {
             VerifyVisitorVeil();
+            VerifyVisitorTap();
+            Require(GhostHouseFlight.Count==8,"the title must host eight room spirits");
             var size=new Vector2(.598f,.336f);
             var seat=new Vector3(.04f,.08f,-.66f);
             bool behind=false,left=false,right=false,firstAhead=false,secondAhead=false;
             float near=float.MaxValue,far=0;
+            var lowFrontRight=new bool[GhostHouseFlight.Count];
             for(int frame=0;frame<=800;frame++)
             {
                 float time=frame*.025f;
@@ -30,17 +33,112 @@ namespace BlackGate.EditorTools
                     Require(p.z<=-.11f && Vector3.Distance(seat,p)>.36f,"visitor intersects pane or surveyed head");
                     Require(Vector3.Distance(next,p)<.055f,"visitor trajectory jumps");
                     Require((p-GhostHouseFlight.Position(i,time,seat,size,0)).sqrMagnitude<1e-9f,"visitor jumps at START");
+                    var relative=p-seat;
+                    if(relative.x>.11f && relative.z>.13f && relative.y<.23f && relative.magnitude<.70f)
+                        lowFrontRight[i]=true;
                     behind |= p.z<seat.z-.45f;left |= p.x<seat.x-.5f;right |= p.x>seat.x+.5f;
                 }
             }
+            int reachable=0;
+            foreach(bool inReach in lowFrontRight)if(inReach)reachable++;
+            Require(reachable>=2,"too few small visitors pass within reach ahead of the right shoulder");
             Require(behind && left && right,"tag game did not travel around the seat");
             Require(firstAhead && secondAhead && near<.21f && far>.30f,"tag partners failed to catch and exchange places");
             Require(GhostHouseFlight.EyeVisibility(.23f)==0 && GhostHouseFlight.EyeVisibility(.46f)==1,"visitor proximity guard");
             for(int slot=0;slot<GhostHouseFlight.Count;slot++)
             {
-                Require(GhostHouseFlight.Scale(slot,0)==0 && GhostHouseFlight.Scale(slot,6,2.5f)>.036f,"title entrance or departure timing");
+                float resting=GhostHouseFlight.Scale(slot,6);
+                Require(resting>=.060f && resting<=.091f,"a visitor exceeds the new small silhouette");
+                Require(GhostHouseFlight.Scale(slot,0)==0 && GhostHouseFlight.Scale(slot,6,0)==resting,"title entrance or departure timing");
                 Require(GhostHouseFlight.Scale(slot,8,GhostHouseFlight.Departed)==0,"visitor lingers across card selection");
+                foreach(float lobbyTime in new[]{1f,4.2f,15.1f})
+                {
+                    float cross=GhostHouseFlight.CrossAge(slot);
+                    var seam=GhostHouseFlight.Position(slot,lobbyTime+cross,seat,size,cross);
+                    Require(Vector3.Distance(seam,GhostHouseFlight.PortalCentre(size))<.0001f &&
+                        Mathf.Abs(seam.x)<size.x*.5f && Mathf.Abs(seam.y)<size.y*.5f,"visitor missed the shared portal");
+                    float Depth(float offset) => GhostHouseFlight.Position(slot,lobbyTime+cross+offset,seat,size,cross+offset).z;
+                    float earlyPull=Depth(-.27f)-Depth(-.37f);
+                    float latePull=Depth(-.01f)-Depth(-.11f);
+                    Require(earlyPull>0 && latePull>2*earlyPull,
+                        "the final pull into the glass lost its acceleration");
+                    Require(Mathf.Abs((Depth(.004f)-Depth(0))/(Depth(0)-Depth(-.004f))-1)<.05f,
+                        "the visitor's speed jumped at the glass seam");
+                    var previous=GhostHouseFlight.Position(slot,lobbyTime,seat,size);
+                    bool inside=false;
+                    for(int step=1;step<=225;step++)
+                    {
+                        float age=step/60f;
+                        var p=GhostHouseFlight.Position(slot,lobbyTime+age,seat,size,age);
+                        Require((p-previous).magnitude<.15f && Vector3.Distance(p,seat)>.21f,
+                            "visitor popped or travelled through the player on entering the portal");
+                        Require(!inside || p.z>=0,"a visitor crossed back out during entry");
+                        inside|=p.z>0;
+                        previous=p;
+                    }
+                    Require(inside,"visitor disappeared on the room side of the portal");
+                }
             }
+        }
+
+        static void VerifyVisitorTap()
+        {
+            const float dt=1f/72f,scale=.08f;
+            var centre=new Vector3(.25f,.08f,-.34f);
+            Vector3 away=centre+Vector3.left*.19f;
+            foreach(bool useLeft in new[]{true,false})
+            {
+                var tap=new GhostHouseTap();
+                void Step(Vector3? tip) => tap.Step(dt,centre,scale,useLeft?tip:null,useLeft?null:tip);
+                Step(null);
+                Step(centre);
+                Require(!tap.Triggered && tap.Offset.sqrMagnitude<.00001f,"acquiring a hand on a visitor produced a phantom tap");
+                Step(null);
+                Step(away);
+                bool contacted=false;
+                float peak=0;
+                for(int i=1;i<=18;i++)
+                {
+                    Step(Vector3.Lerp(away,centre,i/18f));
+                    if(tap.Triggered)
+                    {
+                        Require(!contacted,"the same approach produced two taps");
+                        contacted=true;
+                    }
+                    peak=Mathf.Max(peak,tap.Offset.magnitude);
+                }
+                for(int i=0;i<120;i++)
+                {
+                    Step(centre);
+                    Require(!tap.Triggered,"holding a fingertip in place retriggered the visitor");
+                    peak=Mathf.Max(peak,tap.Offset.magnitude);
+                }
+                Require(contacted && peak>.002f && peak<.21f,"fingertip contact failed to produce a small visible nudge");
+                Require(tap.Offset.magnitude<.006f && Mathf.Abs(tap.Squash)<.03f,"visitor failed to settle after contact");
+                for(int i=1;i<=18;i++) Step(Vector3.Lerp(centre,away,i/18f));
+                for(int i=0;i<80;i++) Step(away);
+                contacted=false;
+                for(int i=1;i<=18;i++)
+                {
+                    Step(Vector3.Lerp(away,centre,i/18f));
+                    contacted|=tap.Triggered;
+                }
+                Require(contacted,"withdrawing and touching again never rearmed the visitor");
+            }
+            var sweep=new GhostHouseTap();
+            Vector3 before=centre+Vector3.left*.12f,after=centre+Vector3.right*.12f;
+            sweep.Step(dt,centre,scale,before,null);
+            sweep.Step(dt,centre,scale,after,null);
+            Require(sweep.Triggered,"a visible fingertip crossed the cloak between two samples without touching it");
+            sweep.Step(.30f,centre,scale,after,null);
+            Require(!sweep.Triggered && sweep.Offset==Vector3.zero && sweep.Squash==0,
+                "a stalled tracking clock left the cloak displaced");
+            sweep.Step(dt,centre,scale,centre,null);
+            Require(!sweep.Triggered,"resuming at an occupied spot produced a phantom touch");
+            sweep=default;
+            sweep.Step(dt,centre,scale,centre+Vector3.left*.5f,null);
+            sweep.Step(dt,centre,scale,centre+Vector3.right*.5f,null);
+            Require(!sweep.Triggered,"a discontinuous hand tracking relocation landed a tap");
         }
 
         static void VerifyVisitorVeil()

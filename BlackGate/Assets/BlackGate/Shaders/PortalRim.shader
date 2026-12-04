@@ -6,6 +6,8 @@ Shader "BlackGate/PortalRim"
         _Arrival ("Crossing", Float) = 0
         _Intensity ("Energy", Float) = 1
         _Flash ("Light response", Float) = .5
+        _HouseIntake ("Lantern house", Float) = 0
+        _HouseSide ("Half of house threshold", Float) = 0
     }
     SubShader
     {
@@ -21,7 +23,7 @@ Shader "BlackGate/PortalRim"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "PortalField.hlsl"
             CBUFFER_START(UnityPerMaterial)
-            float _CueClock,_Arrival,_Intensity,_Flash;
+            float _CueClock,_Arrival,_Intensity,_Flash,_HouseIntake,_HouseSide;
             CBUFFER_END
             float4x4 _GateInverse;
             float _GateSide;
@@ -41,7 +43,8 @@ Shader "BlackGate/PortalRim"
             half4 Frag(V i):SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                clip(mul(_GateInverse,float4(i.world,1)).z*_GateSide);
+                float side=_HouseIntake>.5 ? _HouseSide : _GateSide;
+                clip(mul(_GateInverse,float4(i.world,1)).z*side);
                 float2 dir=normalize(i.field.xy);
                 float v=i.field.z, t=_CueClock;
                 float2 wind=PortalTurn(dir,t*.64+v*.31);
@@ -55,6 +58,19 @@ Shader "BlackGate/PortalRim"
                 float light=.78+.30*saturate(_Intensity)+.22*_Flash*_Arrival;
                 float alpha=saturate(hot*.97+wisps*.76+strand*.52)*fade;
                 float3 colour=lerp(float3(1,.25,.026),float3(1.45,1.05,.54),saturate(hot+.55*strand));
+                if(_HouseIntake>.5)
+                {
+                    // Two counterflowing strands curl on the flared surface,
+                    // carrying warm lamplight out into the passthrough room.
+                    float arc=dot(PortalTurn(dir,-.67*t),float2(.80,.60));
+                    float weave=.73+.074*sin(5*atan2(dir.y,dir.x)+t*2.3);
+                    float braid=exp2(-abs(v-weave)*46)*smoothstep(-.65,.76,arc);
+                    float cool=exp2(-abs(v-.86-.034*grain)*62)*saturate(-arc);
+                    alpha=saturate(alpha+braid*.67+cool*.39)*(1-smoothstep(.95,1,v));
+                    colour=lerp(float3(.97,.38,.095),float3(1.16,.88,.55),saturate(hot+braid+.34*strand));
+                    colour=lerp(colour,float3(.27,.83,.81),cool);
+                    light=.84+.11*grain+.13*_Arrival;
+                }
                 return half4(colour*(alpha*light),alpha);
             }
             ENDHLSL

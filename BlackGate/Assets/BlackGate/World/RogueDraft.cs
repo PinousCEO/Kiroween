@@ -17,8 +17,8 @@ namespace BlackGate
         readonly int[] shownRank = { -1,-1,-1 };
         readonly int[] shown = { -1, -1, -1 };
         readonly Texture2D[] prints = new Texture2D[RogueRun.CardCount];
-        readonly Material instructionInk;
-        readonly Texture2D hands, desktop;
+        readonly TextMesh instructionText;
+        const string HandHelp="Point or look at a card, then pinch";
         readonly Mesh face, band, brightBorder;
         readonly Kit kit;
         SoulBombCard bombCard;
@@ -51,12 +51,28 @@ namespace BlackGate
                 trims[i].gameObject.SetActive(false);
             }
 
-            hands=Resources.Load<Texture2D>("RogueCards/Hands");
-            desktop=Resources.Load<Texture2D>("RogueCards/Desktop");
-            instructionInk=Paper(kit,Color.white);
-            instructionInk.mainTexture=hands;
-            instruction=kit.Panel(root,"Selection gesture",Vector3.zero,Quaternion.identity,Vector2.one,
-                instructionInk,Realm.RoomLayer,Realm.RoomLight);
+            instruction=Kit.Node(root,"Selection gesture",Vector3.zero,Realm.RoomLayer);
+            kit.Panel(instruction,"Brass edge",Vector3.zero,Quaternion.identity,new Vector2(2.19f,.19f),
+                brass,Realm.RoomLayer,Realm.RoomLight);
+            kit.Panel(instruction,"Plum enamel",Vector3.back*.001f,Quaternion.identity,new Vector2(2.16f,.165f),
+                reverse,Realm.RoomLayer,Realm.RoomLight);
+            var type=Kit.Node(instruction,"Hand control",Vector3.back*.002f,Realm.RoomLayer);
+            instructionText=type.gameObject.AddComponent<TextMesh>();
+            instructionText.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            instructionText.fontSize=72;
+            instructionText.characterSize=.014f;
+            instructionText.anchor=TextAnchor.MiddleCenter;
+            instructionText.alignment=TextAlignment.Center;
+            instructionText.color=new Color32(255,235,193,255);
+            instructionText.text=HandHelp;
+            var letters=type.GetComponent<MeshRenderer>();
+            letters.sharedMaterial=instructionText.font.material;
+            letters.renderingLayerMask=Realm.RoomLight;
+            letters.shadowCastingMode=ShadowCastingMode.Off;
+            letters.receiveShadows=false;
+            var bounds=letters.localBounds.size;
+            if(bounds.x>.0001f && bounds.y>.0001f)
+                type.localScale=Vector3.one*Mathf.Min(2.02f/bounds.x,.132f/bounds.y);
             root.gameObject.SetActive(false);
         }
 
@@ -154,6 +170,18 @@ namespace BlackGate
             return hit;
         }
 
+        // Resolve the rendered MR cards the same way on the PC and the headset.
+        // A committed hand ray wins over gaze when they indicate different cards.
+        public static int Selection(HeadSample pose,bool pressed)
+        {
+            if (!pose.tracked) return -1;
+            int slot=-1;
+            if (pressed && pose.selectRayValid) slot=Hit(pose.selectOrigin,pose.selectDirection,pose.size);
+            else if (!pressed && pose.fingerValid) slot=Hit(pose.finger,pose.fingerForward,pose.size);
+            else if (!pressed && pose.handValid) slot=Hit(pose.hand,pose.handForward,pose.size);
+            return slot>=0 ? slot : Hit(pose.eye,pose.forward,pose.size);
+        }
+
         public void Apply(GateWire w)
         {
             var run=w.rogue;
@@ -173,7 +201,7 @@ namespace BlackGate
                 t.localPosition=Center(i,w.size);
                 t.localRotation=Rotation(i)*Quaternion.Euler(0,(1-unfurl)*74,0);
                 t.localScale=Vector3.one*(width*unfurl);
-                var id=run.choices[i];
+                var id=run.OfferedCard(i);
                 bool isBomb=id==(int)RogueAugment.Echo;
                 if(isBomb)bombSlot=t;
                 if(id>=0 && id<prints.Length && shown[i]!=id)
@@ -197,11 +225,11 @@ namespace BlackGate
             if(desktopInstructions!=w.simulatedPalm)
             {
                 desktopInstructions=w.simulatedPalm;
-                instructionInk.mainTexture=desktopInstructions?desktop:hands;
+                instructionText.text=desktopInstructions?"Click a spell or press 1, 2, 3":HandHelp;
             }
             instruction.localPosition=Center(1,w.size)+Vector3.down*(width*.90f);
             if(instruction.gameObject.activeSelf==revealing) instruction.gameObject.SetActive(!revealing);
-            instruction.localScale=new Vector3(width*2,width*.17f,1);
+            instruction.localScale=Vector3.one*width;
         }
 
         public void Dispose()

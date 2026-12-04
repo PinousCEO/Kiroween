@@ -348,7 +348,7 @@ namespace BlackGate
             Require((strikingPalm.center.x-chestX)*(bracingPalm.center.x-chestX)<0 &&
                 Mathf.Abs(strikingPalm.center.x-bracingPalm.center.x)>.18f && !strikingPalm.Overlaps(bracingPalm),
                 $"idle hands separate on opposite sides of chest: {strikingPalm:F3} / {bracingPalm:F3}");
-            Debug.Log($"ROGUE KING PORTRAIT: monitor heights figure {figure.height:P0} skull {skull.height:P0} ribs {ribs.height:P0}; "+ 
+            Debug.Log($"ROGUE KING PORTRAIT: monitor heights figure {figure.height:P0} skull {skull.height:P0} ribs {ribs.height:P0}; "+
                 $"skull centre {skull.center}; silhouette {lit} pixels; room {roomPixels}; visible striking palm {strikingPixels}px {strikingPalm:F3}; bracing palm {bracingPixels}px {bracingPalm:F3}");
         }
 
@@ -803,7 +803,7 @@ namespace BlackGate
             for(int seed=start;seed<start+512;seed++)
             {
                 int[] offers=RogueRun.Create(seed).choices;
-                if(sequence==0 ? Array.IndexOf(offers,(int)RogueAugment.Recall)>=0 : Array.Exists(offers,DirectRehearsalCard))
+                if(sequence==0 ? Array.IndexOf(offers,(int)RogueAugment.Ember)>=0 : Array.Exists(offers,DirectRehearsalCard))
                     return seed;
             }
             throw new InvalidOperationException("No rehearsal opening in seed range "+start);
@@ -960,6 +960,7 @@ namespace BlackGate
                 yield return Until(()=>Rogue.phase==RoguePhase.Opening && Rogue.openingReady,"one click opens prepared arena");
                 yield return Until(()=>s.cueTime-Rogue.phaseAt>.26f,"opening crossfade");
                 CourtReviewStill("opening");
+                if(Arg("-gate-portal-review") || Arg("-gate-portal-film")) CapturePortalViews();
                 yield return Until(()=>Rogue.phase==RoguePhase.Draft,"opening reveals first world-space draft",90);
                 Require(Rogue.wave==0 && Rogue.choices.Length==3,"three initial draft options before combat");
                 CourtReviewStill("court-ready");
@@ -974,6 +975,82 @@ namespace BlackGate
             }
             finally {InputSystem.RemoveDevice(pointer);}
             Application.Quit();
+        }
+
+        void CapturePortalViews()
+        {
+            var w=Snapshot();
+            float liveTime=w.cueTime;
+            var eye=new GameObject("Opening review / room objects only").AddComponent<Camera>();
+            eye.enabled=false; eye.cullingMask=1<<Realm.RoomLayer;
+            eye.clearFlags=CameraClearFlags.SolidColor; eye.backgroundColor=Color.clear;
+            eye.fieldOfView=78; eye.nearClipPlane=.025f;
+            eye.transform.SetPositionAndRotation(gate.frame.TransformPoint(w.eye),gate.frame.rotation);
+            var target=RenderTexture.GetTemporary(768,432,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+            var pixels=new Texture2D(target.width,target.height,TextureFormat.RGBA32,false);
+            try
+            {
+                void StageAt(float age,float dt)
+                {
+                    w.cueTime=w.rogue.phaseAt+age;
+                    stage.Apply(w,dt);
+                    CompositeCourtCapture();
+                }
+                if(Arg("-gate-portal-film"))
+                {
+                    string film=Path.Combine(Evidence,"film");
+                    Directory.CreateDirectory(film);
+                    const int fps=24;
+                    for(int i=0;i<=Mathf.CeilToInt(5.7f*fps);i++)
+                    {
+                        StageAt((float)i/fps,1f/fps);
+                        string prefix=Path.Combine(film,i.ToString("D3"));
+                        gate.Clip(1); ReadRoguePicture(pcCam,target,pixels);
+                        File.WriteAllBytes(prefix+"-monitor.jpg",pixels.EncodeToJPG(92));
+                        gate.Clip(-1); ReadRoguePicture(eye,target,pixels);
+                        File.WriteAllBytes(prefix+"-room.jpg",pixels.EncodeToJPG(92));
+                    }
+                }
+                foreach(float age in new[]{.1f,.9f,1.55f,2.10f,2.65f,3.18f,3.8f,5.3f})
+                {
+                    StageAt(age,1/72f);
+                    string prefix="portal-"+Mathf.RoundToInt(age*100).ToString("D3");
+                    gate.Clip(1); ReadRoguePicture(pcCam,target,pixels);
+                    File.WriteAllBytes(Path.Combine(Evidence,prefix+"-monitor.png"),pixels.EncodeToPNG());
+                    if(age==.9f || age==2.10f)
+                    {
+                        var mouth=gate.frame.Find("Lantern house threshold");
+                        Require(mouth && mouth.gameObject.activeInHierarchy,"visible opening portal owns a live renderer");
+                        var withMouth=pixels.GetPixels32();
+                        mouth.gameObject.SetActive(false);
+                        try { ReadRoguePicture(pcCam,target,pixels); }
+                        finally { mouth.gameObject.SetActive(true); }
+                        var withoutMouth=pixels.GetPixels32();
+                        Vector3 aperture=GhostHouseFlight.PortalCentre(w.size);
+                        Vector3 center=pcCam.WorldToViewportPoint(gate.frame.TransformPoint(aperture));
+                        Vector3 rim=pcCam.WorldToViewportPoint(gate.frame.TransformPoint(aperture+Vector3.right*GhostHouseMouth.Radius(w.size)));
+                        float x=center.x*target.width,y=center.y*target.height,radius=(rim.x-center.x)*target.width;
+                        int changed=0,inside=0;
+                        for(int j=0;j<target.height;j++)
+                        for(int i=0;i<target.width;i++)
+                        {
+                            if((i-x)*(i-x)+(j-y)*(j-y)>radius*radius)continue;
+                            ++inside;
+                            var a=withMouth[j*target.width+i]; var b=withoutMouth[j*target.width+i];
+                            if(Mathf.Abs(a.r-b.r)+Mathf.Abs(a.g-b.g)+Mathf.Abs(a.b-b.b)>18)++changed;
+                        }
+                        Debug.Log($"COURT PORTAL at {age:F2}s changed {changed}/{inside} aperture pixels");
+                        Require(inside>200 && changed>inside*.40f,"PC portal visibly replaces the live court inside its measured mouth");
+                    }
+                    gate.Clip(-1);ReadRoguePicture(eye,target,pixels);
+                    File.WriteAllBytes(Path.Combine(Evidence,prefix+"-room.png"),pixels.EncodeToPNG());
+                }
+            }
+            finally
+            {
+                w.cueTime=liveTime; gate.Clip(1);stage.Apply(w,0);CompositeCourtCapture();
+                RenderTexture.ReleaseTemporary(target);Destroy(pixels);Destroy(eye.gameObject);
+            }
         }
 
         IEnumerator TestRogueRun()
@@ -999,8 +1076,8 @@ namespace BlackGate
             var pixelProbe=new Texture2D(1,1,TextureFormat.RGBA32,false);
             var renderTimer=new System.Diagnostics.Stopwatch();
             var run=Rogue;
-            bool proved=false,returned=false,hit=false,evaded=false,net=false;
-            int pulled=-1, seenKinds=0, snapshots=0, maxPacket=0, lastHp=run.boss.hearts, draftAt=-1;
+            bool proved=false,hit=false,evaded=false,net=false;
+            int seenKinds=0, snapshots=0, maxPacket=0, lastHp=run.boss.hearts, draftAt=-1;
             bool emberFrame=false, chainFrame=false, checkedDraft=false, focusReceived=false;
             Vector3 drawnPalm=default,bracedPalm=default;
             bool drawn=false,swept=false,splitKing=false,spawnPortrait=false,portrait=false,photographedPortrait=false;
@@ -1008,7 +1085,7 @@ namespace BlackGate
             byte[] finalWindup=null;
             int finalWindupFrame=-1;
             var timings = new System.Collections.Generic.List<float>();
-            int frame=0, crossings=0;float next=0, recallMana=0;
+            int frame=0, crossings=0;float next=0;
             using(var host=new GateLink(false,0))
             using(var guest=new GateLink(true,host.BoundPort,IPAddress.Loopback))
             {
@@ -1017,12 +1094,11 @@ namespace BlackGate
                     float t=s.cueTime;
                     string still=null;
                     var enemy=Array.Find(run.enemies,e=>e.Active);
-                    var incoming=Array.Find(run.enemies,e=>e.state==RogueEnemyState.Escaped && e.Position(t).z<-.14f);
                     foreach(var e in run.enemies) if(e.Active)seenKinds|=1<<(int)e.kind;
                     if(run.phase==RoguePhase.Draft)
                     {
                         if(draftAt!=run.wave){draftAt=run.wave;next=t+2.65f;}
-                        int slot=Array.IndexOf(run.choices,(int)(run.wave==0?RogueAugment.Recall:RogueAugment.Chain));
+                        int slot=Array.IndexOf(run.choices,(int)(run.wave==0?RogueAugment.Ember:RogueAugment.Chain));
                         if(slot<0)slot=Array.FindIndex(run.choices,DirectRehearsalCard);
                         if(slot<0)slot=Array.FindIndex(run.choices,id=>!RogueRun.IsCastCard(id));
                         if(slot<0)slot=Array.IndexOf(run.choices,(int)RogueAugment.Nova);
@@ -1068,26 +1144,9 @@ namespace BlackGate
                             sim.eye.x=sim.seat.x+.068f*Mathf.Sin(Mathf.PI*arc);
                             SimLook(Vector3.zero);
                         }
-                        if(run.wave==1 && run.recallAt<0 && run.kills>0)
-                        {
-                            if(incoming!=null)
-                            {
-                                RogueTestAim(incoming.Position(t)); pulled=incoming.seed;
-                                recallMana=run.mana;sim.recallSerial++;next=t+1.45f;
-                            }
-                        }
-                        else if(t>=next && enemy!=null)
+                        if(t>=next && enemy!=null)
                         {
                             FireAtRogue(enemy.Position(t)); next=t+.53f;
-                        }
-                        if(pulled>=0 && !returned)
-                        {
-                            var e=Array.Find(run.enemies,m=>m.seed==pulled);
-                            if(e!=null && e.state==RogueEnemyState.Returning && t-run.recallAt<.07f)
-                                Require(run.mana<recallMana-22,"recall paid once from mana");
-                            if(e!=null && e.state==RogueEnemyState.Inside && e.Position(t).z>.08f)
-                            { returned=true;Require(e.hp>0,"recalled target is alive inside"); }
-                            if(run.recallAt>=0 && t-run.recallAt>.26f && t-run.recallAt<.31f)still="recall";
                         }
                         if(!proved)
                         {
@@ -1181,7 +1240,7 @@ namespace BlackGate
                     var copy=guest.wire?.rogue;
                     if(copy!=null && copy.phase==RoguePhase.Draft && guest.wire.draftFocus>=0 && guest.wire.draftFocus==RogueAimedCard)focusReceived=true;
                     if(copy!=null && copy.wave>=1 && copy.seed==run.seed && guest.wire.hunt!=null)
-                    { snapshots++; if(copy.recallAt>=0) net=true; }
+                    { snapshots++; if(Array.Exists(copy.casts,c=>c!=null && c.id>0)) net=true; }
                     yield return new WaitForEndOfFrame();
                     if(film)
                     {
@@ -1201,7 +1260,7 @@ namespace BlackGate
                                 if(run.wave==1 && age<5)
                                     File.WriteAllBytes(Path.Combine(handFrames,frame.ToString("D4")+".jpg"),bytes??RoguePicture(roomCam,target,image));
                             }
-                            if(still=="hand-cast" || still=="wave-two" || still=="bone-king-breach" || still=="recall")
+                            if(still=="hand-cast" || still=="wave-two" || still=="bone-king-breach")
                                 CourtReviewStill("court-"+still);
                         }
                         if(firstWindup)
@@ -1245,10 +1304,10 @@ namespace BlackGate
             }
             RenderTexture.ReleaseTemporary(target);Destroy(image);Destroy(pixelProbe);
             Require(run.phase==RoguePhase.Won && run.kills==21 && run.boss.bossHp==0,"normal draft + three waves + boss victory; phase="+run.phase+" kills="+run.kills);
-            Require(proved && returned && hit && evaded && crossings>0 && seenKinds==7,"cast, live recall, damage, dodge, boss crossing, three monster species");
+            Require(proved && hit && evaded && crossings>0 && seenKinds==7,"cast, damage, dodge, boss crossing, three monster species");
             Require(checkedDraft && focusReceived && spawnPortrait && portrait && swept && splitKing,"world-space card focus, network state, two visible idle palms from spawn, split body and unilateral swipe");
             Require(!film || photographedPortrait,"actual monitor-only portrait recorded before the first lunge");
-            Require(net && snapshots>8 && maxPacket<8192,"actual UDP state and recall received by headset client");
+            Require(net && snapshots>8 && maxPacket<8192,"actual UDP state and cast received by headset client");
             int seed=run.seed; yield return LockKey(Key.R);
             Require(Rogue.phase==RoguePhase.Draft && Rogue.seed!=seed && Rogue.MonstersDefeated==0 &&
                 Rogue.roomReturns==0 && Rogue.swipesDodged==0 && Array.TrueForAll(Rogue.ranks,rank=>rank==0),
@@ -1280,7 +1339,7 @@ namespace BlackGate
                     $"{SystemInfo.graphicsDeviceName} / {SystemInfo.graphicsDeviceType} / {Screen.width}x{Screen.height} / vSync {QualitySettings.vSyncCount}\n"+
                     $"Windows offscreen monitor + simulated room render at combat frames, synchronized one-pixel GPU readback. Excludes gameplay tick, display present, JPEG and disk I/O. {timings.Count} frames; mean {mean/timings.Count:F2} ms, median {timings[timings.Count/2]:F2} ms, p95 {timings[(int)(.95f*timings.Count)]:F2} ms.\n");
             }
-            string result=$"Rendered Windows run, simulated hands. Three drafts in world space, pointer hit/focus and network snapshot; multi-depth arena exclusively inside monitor; 21 monsters; mana-paid live recall; spell visible in both realms. Glass-filling skull and ribs, two readable idle hands, both palms continuously visible through the calibrated aperture, one-handed sweep, contact damage, dodge, victory, defeated replay and tracking recovery. LAN loopback delivered {snapshots} sampled states; largest sent datagram {maxPacket} bytes. Capture {frame} frames at 30 simulation steps/s.";
+            string result=$"Rendered Windows run, simulated hands. Three drafts in world space, pointer hit/focus and network snapshot; multi-depth arena exclusively inside monitor; 21 monsters; normal active-spell loadout; spell visible in both realms. Glass-filling skull and ribs, two readable idle hands, both palms continuously visible through the calibrated aperture, one-handed sweep, contact damage, dodge, victory, defeated replay and tracking recovery. LAN loopback delivered {snapshots} sampled states; largest sent datagram {maxPacket} bytes. Capture {frame} frames at 30 simulation steps/s.";
             File.WriteAllText(Path.Combine(Evidence,"PASSED.txt"),result);
             Debug.Log("ROGUE REHEARSAL PASSED "+result);Application.Quit();
         }

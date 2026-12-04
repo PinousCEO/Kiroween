@@ -249,8 +249,12 @@ namespace BlackGate
 
         void OnApplicationPause(bool p)
         {
-            if (!p) return;
-            if (headset) survey?.SuspendTracking(); else Save();
+            if (headset)
+            {
+                if (p) survey?.SuspendTracking();
+                else survey?.OnSessionResume();
+            }
+            else if (p) Save();
         }
         void OnApplicationQuit() { Save(); }
 

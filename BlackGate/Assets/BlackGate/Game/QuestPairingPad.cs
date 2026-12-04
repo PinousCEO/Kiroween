@@ -17,6 +17,8 @@ namespace BlackGate
         readonly TextMesh heading, instruction;
         readonly TextMesh[] keys = new TextMesh[12];
         readonly List<XRHandSubsystem> hands = new List<XRHandSubsystem>();
+        readonly QuestHandPointer[] pointers={new QuestHandPointer(),new QuestHandPointer()};
+        int activeHand;
         static readonly string[] Keys = {"1","2","3","4","5","6","7","8","9","DEL","0","CLR"};
         static readonly Color Muted = new Color(.86f,.82f,1f);
         static readonly Color Selected = new Color(1f,.78f,.38f);
@@ -34,7 +36,7 @@ namespace BlackGate
             instruction=Label("",0,.151f,.013f);
             for(int i=0;i<keys.Length;i++)
                 keys[i]=Label(Keys[i],(i%3-1)*StepX,.062f-(i/3)*StepY,.025f);
-            Label("Look at a digit, then pinch or press a trigger.",0,-.208f,.0125f);
+            Label("Point at a digit and pinch. You can also look and pinch.",0,-.208f,.0125f);
             panel.SetActive(false);
         }
 
@@ -67,19 +69,9 @@ namespace BlackGate
                     Quaternion.LookRotation(view.forward,Vector3.up));
                 digits="";held=pressed;
             }
-            var ray=new Ray(eye.transform.position,eye.transform.forward);
-            var plane=new Plane(panel.transform.forward,panel.transform.position);
-            int selected=-1;
-            if(plane.Raycast(ray,out var distance))
-            {
-                var point=panel.transform.InverseTransformPoint(ray.GetPoint(distance));
-                for(int i=0;i<keys.Length;i++)
-                {
-                    var centre=keys[i].transform.localPosition;
-                    if(Mathf.Abs(point.x-centre.x)<=StepX*.46f && Mathf.Abs(point.y-centre.y)<=StepY*.45f)
-                    {selected=i;break;}
-                }
-            }
+            var pointer=pointers[activeHand];
+            int selected=pointer.Valid ? KeyHit(new Ray(pointer.Position,pointer.Forward)) : -1;
+            if(selected<0)selected=KeyHit(new Ray(eye.transform.position,eye.transform.forward));
             for(int i=0;i<keys.Length;i++)
             {
                 keys[i].color=i==selected?Selected:Muted;
@@ -100,6 +92,18 @@ namespace BlackGate
             instruction.text=link.TransportStatus;
             return true;
         }
+        int KeyHit(Ray ray)
+        {
+            var plane=new Plane(panel.transform.forward,panel.transform.position);
+            if(!plane.Raycast(ray,out var distance))return -1;
+            var point=panel.transform.InverseTransformPoint(ray.GetPoint(distance));
+            for(int i=0;i<keys.Length;i++)
+            {
+                var centre=keys[i].transform.localPosition;
+                if(Mathf.Abs(point.x-centre.x)<=StepX*.46f && Mathf.Abs(point.y-centre.y)<=StepY*.45f)return i;
+            }
+            return -1;
+        }
         bool Pressed()
         {
             bool down=Controller(XRNode.RightHand)||Controller(XRNode.LeftHand);
@@ -108,13 +112,20 @@ namespace BlackGate
                 nextHands=Time.unscaledTime+1;
                 hands.Clear();SubsystemManager.GetSubsystems(hands);
             }
+            XRHand right=default,left=default;
             foreach(var subsystem in hands)
-                if(subsystem.running && (Pinch(subsystem.rightHand)||Pinch(subsystem.leftHand)))down=true;
-            return down;
+            {
+                if(!subsystem.running)continue;
+                right=subsystem.rightHand;left=subsystem.leftHand;
+                if(right.isTracked || left.isTracked)break;
+            }
+            pointers[0].Sample(0,right,eye.transform.parent,eye.transform);
+            pointers[1].Sample(1,left,eye.transform.parent,eye.transform);
+            if(pointers[1-activeHand].Pressed || (!pointers[activeHand].Valid && pointers[1-activeHand].Valid))
+                activeHand=1-activeHand;
+            return down || pointers[activeHand].Pinched;
         }
         static bool Controller(XRNode node) => InputDevices.GetDeviceAtXRNode(node).TryGetFeatureValue(CommonUsages.triggerButton,out var down)&&down;
-        static bool Pinch(XRHand hand) => hand.isTracked && hand.GetJoint(XRHandJointID.IndexTip).TryGetPose(out var index)
-            && hand.GetJoint(XRHandJointID.ThumbTip).TryGetPose(out var thumb) && Vector3.Distance(index.position,thumb.position)<.022f;
         public void Dispose(){if(panel)UnityEngine.Object.Destroy(panel);}
     }
 }

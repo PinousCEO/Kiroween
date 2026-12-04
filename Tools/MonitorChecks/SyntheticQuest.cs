@@ -1,4 +1,4 @@
-// Only the Unity value operations and device boundary used by the production monitor scanner.
+// Unity value operations and device boundary used by the production scanner and hand pointer.
 // Frames are generated in memory. A fresh QuestLens instance belongs to each test.
 using Engine = UnityEngine;
 using N = System.Numerics;
@@ -12,6 +12,7 @@ namespace UnityEngine
         public static implicit operator N.Vector3(Vector3 v) => new(v.x,v.y,v.z);
         public static implicit operator Vector3(N.Vector3 v) => new(v.X,v.Y,v.Z);
         public float magnitude => ((N.Vector3)this).Length();
+        public float sqrMagnitude => ((N.Vector3)this).LengthSquared();
         public Vector3 normalized => magnitude>0 ? N.Vector3.Normalize(this) : default;
         public static Vector3 operator +(Vector3 a,Vector3 b) => (N.Vector3)a+(N.Vector3)b;
         public static Vector3 operator -(Vector3 a,Vector3 b) => (N.Vector3)a-(N.Vector3)b;
@@ -23,17 +24,21 @@ namespace UnityEngine
         public static Vector3 ProjectOnPlane(Vector3 a,Vector3 normal) => a-normal*N.Vector3.Dot(a,normal);
         public static Vector3 Lerp(Vector3 a,Vector3 b,float t) => N.Vector3.Lerp(a,b,t);
         public static Vector3 down => -N.Vector3.UnitY;
+        public static Vector3 forward => N.Vector3.UnitZ;
     }
 
     internal readonly record struct Vector2(float x,float y);
     internal readonly record struct Quaternion(N.Quaternion value)
     {
+        public static float Dot(Quaternion a,Quaternion b)=>N.Quaternion.Dot(a.value,b.value);
         public static Vector3 operator *(Quaternion q,Vector3 v) => N.Vector3.Transform(v,q.value);
     }
+    internal struct Pose { public Vector3 position; }
     internal class Transform
     {
         public Vector3 position;
-        public Vector3 forward = N.Vector3.UnitZ, right = N.Vector3.UnitX;
+        public Vector3 forward = N.Vector3.UnitZ, right = N.Vector3.UnitX, up = N.Vector3.UnitY;
+        public Vector3 TransformDirection(Vector3 v)=>v;
         public Vector3 TransformPoint(Vector3 v) => v+position;
         public Vector3 InverseTransformPoint(Vector3 v) => v-position;
     }
@@ -85,13 +90,19 @@ namespace BlackGate
         const int Width=640, Height=480;
         const float Focal=430, Distance=.76f;
         internal static QuestLens Current { get; private set; }
-        internal bool Allowed=true, FramesAvailable=true, DepthAvailable=true, RepeatTimestamp, JitterPose;
+        internal bool Allowed=true, CameraDialogOpen, FramesAvailable=true, DepthAvailable=true, RepeatTimestamp, JitterPose;
         public int ReadCount { get; private set; }
+        public bool DepthRequested { get; private set; }
         public byte[] Rgba { get; private set; }
-        public bool CameraDenied => !Allowed;
+        public bool CameraDenied => !CameraDialogOpen && !Allowed;
+        public bool DepthDenied => !DepthAvailable;
         public QuestLens(Engine.Camera _) { Current=this; }
-        public bool RequestCamera() => Allowed;
-        public void RequestDepth() { }
+        public bool RequestCamera() => Allowed && !CameraDialogOpen;
+        public bool RequestDepth(bool promptIfMissing=false)
+        {
+            if(promptIfMissing && !DepthAvailable)DepthRequested=true;
+            return DepthAvailable;
+        }
         public void Dispose() => ReleaseFrames();
         public void ReleaseFrames() { Rgba=null; }
 

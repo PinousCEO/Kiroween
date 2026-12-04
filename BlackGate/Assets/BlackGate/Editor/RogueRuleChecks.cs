@@ -69,7 +69,9 @@ namespace BlackGate.EditorTools
             float before = locked.mana;
             Require(!locked.Recall(1, head) && locked.mana == before, "locked recall");
 
-            var run = StartWith(RogueAugment.Recall);
+            // Historical snapshots can still finish a previously cast portal.
+            var run=StartWith(RogueAugment.Ember);
+            run.ranks[(int)RogueAugment.Recall]=1;
             ArrangeTargets(run);
             before = run.mana;
             Require(!run.Recall(1, head) && run.mana == before, "empty recall");
@@ -106,7 +108,7 @@ namespace BlackGate.EditorTools
                     int passives=0;
                     foreach (int card in cards)
                     {
-                        Require(card>=0 && card<RogueRun.CardCount,"valid offer");
+                        Require(RogueRun.IsDraftCard(card),"invalid or retired draft offer");
                         if(RogueRun.CardSpell(card)==SpellKind.Bolt)passives++;
                         discovered.Add(card);
                     }
@@ -179,10 +181,10 @@ namespace BlackGate.EditorTools
             string first = PlaySeed(730,deck);
             Require(first == PlaySeed(730,deck), "same seed changed offers");
             int tested=0;
-            for(int seed=730;seed<858 && (tested<12 || deck.Count<RogueRun.CardCount);seed++,tested++)
+            for(int seed=730;seed<858 && (tested<12 || deck.Count<RogueRun.DraftCount);seed++,tested++)
                 sequences.Add(PlaySeed(seed,deck));
-            Require(sequences.Count >= 8 && deck.Count == RogueRun.CardCount, "seeded deck diversity: "+deck.Count);
-            Debug.Log("ROGUE RULES PASSED: "+tested+" seeded full runs, repeat-seed replay, 15 draft cards, 12 active abilities, 3 passives, spell switching, impact timing, paid recall and legacy ranks");
+            Require(sequences.Count >= 8 && deck.Count == RogueRun.DraftCount && !deck.Contains((int)RogueAugment.Recall), "seeded deck diversity: "+deck.Count);
+            Debug.Log("ROGUE RULES PASSED: "+tested+" seeded full runs, repeat-seed replay, 14 draft cards, 11 active abilities, 3 passives, spell switching, impact timing and legacy IDs");
         }
 
         static void VerifyCourtOpening()
@@ -213,6 +215,25 @@ namespace BlackGate.EditorTools
                     !RogueOpening.StartHit(new Vector3(size.x*.49f,-size.y*.48f,-.55f),Vector3.forward,size),
                     "the physical start ray diverged from the title plaque or accepted background");
             }
+            var handsOnly=HeadSample.Simulated();
+            handsOnly.tracked=true;
+            handsOnly.eye=new Vector3(0,0,-.7f);
+            handsOnly.fingerValid=handsOnly.handValid=handsOnly.selectRayValid=false;
+            var titleUv=RogueOpening.StartPlaque.center-Vector2.one*.5f;
+            var uvScale=RogueOpening.TitleUVScale(handsOnly.size.x/handsOnly.size.y);
+            var startPoint=new Vector3(titleUv.x*handsOnly.size.x/uvScale.x,titleUv.y*handsOnly.size.y/uvScale.y,0);
+            handsOnly.forward=(startPoint-handsOnly.eye).normalized;
+            Require(RogueOpening.StartFocus(handsOnly,false) && RogueOpening.StartFocus(handsOnly,true),
+                "looking at the plaque while an optical pinch bends the index ray lost the start target");
+            handsOnly.forward=(RogueDraft.Center(0,handsOnly.size)-handsOnly.eye).normalized;
+            Require(RogueDraft.Selection(handsOnly,false)==0 && RogueDraft.Selection(handsOnly,true)==0,
+                "Quest hover and PC selection disagreed on a gaze-targeted card");
+            handsOnly.selectRayValid=true; handsOnly.selectOrigin=handsOnly.eye;
+            handsOnly.selectDirection=(RogueDraft.Center(2,handsOnly.size)-handsOnly.eye).normalized;
+            Require(RogueDraft.Selection(handsOnly,true)==2,"a deliberate pinch ray lost to a different gaze target");
+            handsOnly.tracked=false;
+            Require(!RogueOpening.StartFocus(handsOnly,true) && RogueDraft.Selection(handsOnly,true)<0,
+                "a headset with lost tracking committed an input");
             var run=RogueRun.Create(81);
             string deck=string.Join(",",run.choices);
             run.BeginOpening(5);
@@ -231,8 +252,8 @@ namespace BlackGate.EditorTools
             Require(run.AdvanceOpening(41.4f,true,true) && run.phase==RoguePhase.Draft &&
                 string.Join(",",run.choices)==deck && run.Choose(0,41.5f),
                 "skip must preserve the original offers and unlock normal play");
-            Require(!snapshot.AdvanceOpening(45.38f,true,false) &&
-                snapshot.AdvanceOpening(45.42f,true,false) && snapshot.phase==RoguePhase.Draft,
+            Require(!snapshot.AdvanceOpening(41+RogueOpening.Duration-.02f,true,false) &&
+                snapshot.AdvanceOpening(41+RogueOpening.Duration+.02f,true,false) && snapshot.phase==RoguePhase.Draft,
                 "normal reveal did not unlock on schedule");
             foreach(var size in new[]{new Vector2(.6f,.33f),new Vector2(.34f,.52f),new Vector2(1.05f,.38f)})
                 for(int slot=0;slot<3;slot++)
@@ -346,7 +367,7 @@ namespace BlackGate.EditorTools
                 run.Step(cargo.at+cargo.duration+.001f,0,head);
                 Require(cargo.state==RogueEnemyState.Dead && run.kills==1,"spirit dies inside after crossing "+card);
             }
-            var starter=StartWith(RogueAugment.Recall);
+            var starter=StartWith(RogueAugment.Ember);
             for(int i=0;i<48;i++)starter.Step(i*.05f,.05f,head);
             Require(Array.Exists(starter.enemies,e=>e.state==RogueEnemyState.Escaped && e.Position(2.35f).z<-.03f) &&
                 Array.Exists(starter.enemies,e=>e.state==RogueEnemyState.Inside),"mixed-realm encounter begins in first wave");
@@ -358,6 +379,7 @@ namespace BlackGate.EditorTools
             int actives=0, passives=0;
             for(int i=0;i<RogueRun.CardCount;i++)
             {
+                if(!RogueRun.IsDraftCard(i))continue;
                 var kind=RogueRun.CardSpell(i);
                 if(kind==SpellKind.Bolt)passives++;
                 else
@@ -366,9 +388,14 @@ namespace BlackGate.EditorTools
                     Require(StartWith((RogueAugment)i).Rank((RogueAugment)i)==1,"legitimate opening "+kind);
                 }
             }
-            Require(actives==12 && passives==3,"12 abilities and three passive upgrades");
-            var run=StartWith(RogueAugment.Recall);
-            Require(!run.HasOtherSpell && !run.CycleSpell(),"recall alone does not enter cast rotation");
+            Require(actives==11 && passives==3 && RogueRun.DraftCount==14,"11 abilities and three passive upgrades");
+            var old=RogueRun.Create(3);
+            old.choices=new[]{(int)RogueAugment.Recall,(int)RogueAugment.Ember,(int)RogueAugment.Frost};
+            int substitute=old.OfferedCard(0);
+            Require(RogueRun.IsCastCard(substitute) && Array.IndexOf(old.choices,substitute)<0,"old portal slot must display a distinct usable spell");
+            Require(old.Choose(0,0) && old.choices[0]==substitute && old.spell==RogueRun.CardSpell(substitute)
+                && !old.RecallUnlocked,"an older offer must equip the same spell that both displays showed");
+            var run=RogueRun.Create(4);
             void Pick(RogueAugment card)
             {
                 run.phase=RoguePhase.Draft;run.choices[0]=(int)card;

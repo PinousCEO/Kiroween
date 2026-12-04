@@ -112,7 +112,8 @@ def main():
                         help="Folder containing the built BlackGate.exe")
     parser.add_argument("--out", type=Path, help="Parent folder for reviews on the same volume as the player")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--title", action="store_true", help="Exercise the 05 title, start button and first card")
+    mode.add_argument("--title", action="store_true", help="Play the title and first card; capture both sides of the opening portal")
+    mode.add_argument("--portal-film", action="store_true", help="Also record the opening on both sides at 24 frames per second")
     mode.add_argument("--boss-film", action="store_true", help="Record matched monitor and room frames of the boss swipe")
     parser.add_argument("--width", type=int, choices=(640, 960), default=640, help="Width of the software-rendered motion frames")
     args = parser.parse_args()
@@ -150,8 +151,10 @@ def main():
         if args.boss_film:
             flags = ["-gate-king", "-gate-film", "-gate-panel-film"]
             folder, stamp, still = "KingBurstOblique", "ROGUE KING OBLIQUE PASSED", "contact-room.jpg"
-        elif args.title:
-            flags = ["-gate-title-review"]
+        elif args.title or args.portal_film:
+            flags = ["-gate-title-review", "-gate-portal-review"]
+            if args.portal_film:
+                flags.append("-gate-portal-film")
             folder, stamp, still = "CourtEntrance", "ROGUE COURT ENTRANCE PASSED", "title-ready.jpg"
         else:
             flags = ["-gate-court-review"]
@@ -171,7 +174,22 @@ def main():
             if len(monitor) != declared or room != monitor:
                 raise RuntimeError("The monitor and room film have different frame inventories.")
             print(f"Matched film: {evidence / 'monitor-frames'} and {evidence / 'frames'}")
-        elif not args.title:
+        elif args.title or args.portal_film:
+            for timecode in ("010", "090", "155", "210", "265", "318", "380", "530"):
+                for side in ("monitor", "room"):
+                    frame = evidence / f"portal-{timecode}-{side}.png"
+                    if not frame.is_file() or not frame.stat().st_size:
+                        raise RuntimeError(f"Missing portal capture: {frame}")
+            print(f"Eight matched monitor and simulated MR frames: {evidence}")
+            if args.portal_film:
+                film = evidence / "film"
+                for side in ("monitor", "room"):
+                    expected = [f"{i:03d}-{side}.jpg" for i in range(138)]
+                    actual = sorted(path.name for path in film.glob(f"*-{side}.jpg") if path.stat().st_size)
+                    if actual != expected:
+                        raise RuntimeError(f"Incomplete {side} portal film in {film}")
+                print(f"138 matched frames at 24 fps: {film}")
+        else:
             print(f"Motion frames: {frames}")
     finally:
         if stage.resolve().parent.parent == review:

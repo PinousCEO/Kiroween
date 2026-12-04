@@ -122,29 +122,39 @@ namespace BlackGate
             Show(battleStrip, battle);
             Show(battleFooter, battle);
             Show(endSheet, ended);
-            Show(openingHint,(opening || title) && !game.Paused && !game.TrackingLost);
+            Show(openingHint,(opening || title || draft && game.Live) && !game.Paused && !game.TrackingLost);
             if (title)
             {
                 openingHint.text=!run.titleReady ? "Preparing the courtyard" : game.Live
-                    ? "Point at START RUN and pinch or press the trigger"
+                    ? (game.RogueMenuPressed ? "Pinch received. Aim at START RUN"
+                       : !game.RogueMenuPointer ? "Show a hand to Quest"
+                       : run.titleFocus ? "START RUN selected. Pinch thumb and index"
+                       : "Hand tracked. Point or look at START RUN")
                     : "Click START RUN or press Space";
                 return;
             }
             if (opening)
             {
                 openingHint.text=run.openingReady
-                    ? (game.Live ? "Pinch or press trigger to skip" : "Space to skip")
+                    ? (game.Live ? (game.RogueMenuPressed ? "Starting run" : "Pinch to skip") : "Space to skip")
                     : "Preparing the court";
                 return;
             }
             if (draft)
             {
-                if (!flatDraft) return;
+                if (!flatDraft)
+                {
+                    if (game.Live) openingHint.text=game.RogueMenuPressed ? "Pinch received. Aim at a spell card"
+                        : !game.RogueMenuPointer ? "Show a hand to Quest"
+                        : game.RogueAimedCard>=0 ? "Card " + (game.RogueAimedCard+1) + " selected. Pinch to equip"
+                        : "Hand tracked. Point or look at a spell card";
+                    return;
+                }
                 draftTitle.text = run.wave == 0 ? "Choose your first spell" : "Choose an augment";
-                draftInput.text = game.Live ? "Aim at a card and pinch or press the trigger" : "Click a card or press 1, 2 or 3";
+                draftInput.text = game.Live ? "Point at a card and pinch" : "Click a card or press 1, 2 or 3";
                 for (int i = 0; i < offers.Length; ++i)
                 {
-                    int id = run.choices[i];
+                    int id = run.OfferedCard(i);
                     var card = offers[i];
                     card.panel.EnableInClassList("rg-aimed", game.RogueAimedCard == i);
                     var aug = (RogueAugment)id;
@@ -153,13 +163,13 @@ namespace BlackGate
                     card.id = id;
                     card.printedRank = currentRank;
                     card.seal.SetRune(aug);
-                    card.type.text = aug == RogueAugment.Recall ? "PORTAL MAGIC" : aug == RogueAugment.Aegis ? "WARD MAGIC"
+                    card.type.text = aug == RogueAugment.Aegis ? "WARD MAGIC"
                         : RogueRun.IsCastCard(id) ? "CAST MAGIC" : "PASSIVE CHARM";
                     card.type.style.color = RuneSeal.Ink(aug);
                     card.name.text = RogueRun.CardName(id);
                     card.effect.text = RogueRun.CardDescription(id);
                     card.rank.text = "RANK " + (card.printedRank + 1);
-                    if (RogueRun.IsCastCard(id) || aug == RogueAugment.Recall)
+                    if (RogueRun.IsCastCard(id))
                         card.rank.text += "    ·    " + RogueRun.Cost(RogueRun.CardSpell(id)) + " MP";
                 }
                 return;
@@ -181,7 +191,7 @@ namespace BlackGate
                     Show(endCharms,charms.Length>0);
                     endCharms.text="Charms   "+charms;
                 }
-                endInput.text = game.Live ? "Cast again to start a fresh run" : "New run    [R]";
+                endInput.text = game.Live ? (game.RogueMenuPointer ? "New run    Pinch thumb and index" : "New run    Show a hand to Quest, then pinch") : "New run    [R]";
                 return;
             }
             int currentMana = Mathf.FloorToInt(run.mana);
@@ -215,19 +225,17 @@ namespace BlackGate
                     if (bomb.phase==SoulBombPhase.Orbit || bomb.phase==SoulBombPhase.Held) ready++;
                 castHint.text="Soul Bombs   ·   " + ready + "/" + RogueRun.SoulBombCount + "   ·   " + RogueRun.Cost(run.spell) + " MP";
             }
-            string controls = game.Live ? "Raise and thrust, or press trigger" : "Click to cast";
+            string controls = game.Live ? "Raise your hand and thrust to cast" : "Click to cast";
             if (mineLive)
-                controls=game.Live ? "Aim at the fuse and pinch or press trigger" : "Aim at the fuse + F to detonate";
+                controls=game.Live ? "Point at the fuse and pinch" : "Aim at the fuse + F to detonate";
             if (run.spell==SpellKind.Glaive && run.GlaiveInFlight(S.cueTime))
                 controls=game.Live ? "Meet the returning blade at the gold ring" : "Click when the blade reaches the gold ring";
             if (run.spell==SpellKind.Echo)
-                controls = game.Live ? "Pinch a bomb or hold trigger   /   Throw and release"
+                controls = game.Live ? "Pinch a bomb   /   Throw and release"
                     : game.RoomView ? "Hold a bomb with the mouse   /   Aim and release" : "Hold to pick up a bomb   /   Aim and release";
-            if (run.RecallUnlocked && !boss && !run.HoldingSoulBomb)
-                controls += (game.Live ? "   /   Pinch + pull or grip: Recall" : "   /   Q or right click: Recall") + " (" + RogueRun.Cost(SpellKind.Recall) + " MP)";
             recallHint.text = controls;
             Show(switchHint, run.HasOtherSpell);
-            if (run.HasOtherSpell) switchHint.text = game.Live ? "Switch: thumb–middle pinch or A" : "Switch: wheel or E";
+            if (run.HasOtherSpell) switchHint.text = game.Live ? "Switch spells with a thumb and middle finger pinch" : "Switch: wheel or E";
             string action = "";
             if (S.cueTime - run.dryAt < .9f) action = "Not enough mana";
             else if (run.HoldingSoulBomb)
@@ -247,7 +255,7 @@ namespace BlackGate
                         case SpellKind.Aegis: action = "Raise your shield as the ghost reaches you"; break;
                         case SpellKind.Mine: action = "Trap the glass near the escaping ghost"; break;
                         case SpellKind.Chain: action = "Link a room foe to a screen foe"; break;
-                        case SpellKind.Bolt: if (run.RecallUnlocked) action = "Pull the ghost back through the monitor"; break;
+                        case SpellKind.Bolt: action = "Aim at the ghost and cast"; break;
                     }
                 }
             }
@@ -271,7 +279,7 @@ namespace BlackGate
             for(int i=0;i<RogueRun.CardCount;i++)
             {
                 int rank=run.Rank((RogueAugment)i);
-                if(rank==0 || (RogueRun.CardSpell(i)==SpellKind.Bolt)!=charms)continue;
+                if(rank==0 || !RogueRun.IsDraftCard(i) || (RogueRun.CardSpell(i)==SpellKind.Bolt)!=charms)continue;
                 if(text.Length>0)text.Append("   /   ");
                 text.Append(RogueRun.CardName(i)).Append("  R").Append(rank);
             }

@@ -84,6 +84,9 @@ namespace BlackGate
         public int scanLevel; // Last marker brightness drawn on the physical game display.
         public bool scanDismissed;
         public float scanWidthM, scanHeightM, scanAspect;
+        // Set locally on Quest immediately before rendering. True index-tip joints, in monitor metres.
+        [NonSerialized] public int titleTipsMask; // left = bit 0, right = bit 1
+        [NonSerialized] public Vector3 titleLeftTip, titleRightTip;
         public float time;                       // unpaused session clock
         public int cell = -1;                    // cell shown on the PC, -1 while on the site
         public int view;                         // View

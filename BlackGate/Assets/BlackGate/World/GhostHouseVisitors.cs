@@ -8,11 +8,18 @@ namespace BlackGate
     // of tag that was taking place beside the screen.
     public static class GhostHouseFlight
     {
-        public const int Count=4;
-        public const float Departed=3.30f;
+        public const int Count=8;
+        public const float Departed=3.75f;
+        const float FlightDuration=1.68f, GlassFraction=.80f;
+        static float Launch(int slot) => .37f+.17f*slot;
+        public static float Flight(int slot,float age) => Mathf.Clamp01((age-Launch(slot))/FlightDuration);
+        public static float CrossAge(int slot) => Launch(slot)+FlightDuration*GlassFraction;
+        public static Vector3 PortalCentre(Vector2 size) => new Vector3(0,size.y*.065f,0);
         static readonly Color[] colours = {
             new Color32(131,229,219,255), new Color32(199,180,244,255),
-            new Color32(255,208,145,255), new Color32(161,207,248,255)
+            new Color32(255,208,145,255), new Color32(161,207,248,255),
+            new Color32(249,181,193,255), new Color32(181,234,181,255),
+            new Color32(156,198,247,255), new Color32(239,188,232,255)
         };
         public static Color Accent(int slot) => colours[slot];
 
@@ -51,6 +58,24 @@ namespace BlackGate
                 return seat+new Vector3(orbitX,height,depth);
             }
 
+            if(slot>=4 && slot<6)
+            {
+                // Two low playmates weave within a seated player's reach.
+                float beat=t*.93f+(slot-4)*Mathf.PI;
+                float lateral=.365f+.135f*Mathf.Sin(beat);
+                float depth=front*(.77f+.13f*Mathf.Cos(beat));
+                float height=-.13f+.085f*Mathf.Cos(beat)+.026f*Mathf.Sin(2*beat);
+                return seat+new Vector3(lateral,height,depth);
+            }
+            if(slot>=6)
+            {
+                // A second chase takes the long way around the chair at elbow height.
+                float angle=-t*.51f+1.50f+(slot-6)*.42f+.13f*Mathf.Sin(t*.91f+slot);
+                float z=Mathf.Cos(angle);
+                float depth=.69f*z/(1+(.69f/front-1)*Mathf.Max(0,z));
+                return seat+new Vector3(.68f*Mathf.Sin(angle),-.29f+.047f*Mathf.Sin(2*angle+slot),depth);
+            }
+
             float peek=Peek(t);
             float x=-Mathf.Clamp(size.x*.52f+.06f,.32f,.49f);
             float near=front*.76f;
@@ -64,23 +89,48 @@ namespace BlackGate
         public static Vector3 Position(int slot,float cueTime,Vector3 seat,Vector2 monitor,float openingAge=-1f)
         {
             Vector3 p=HangOut(slot,cueTime,seat,monitor);
-            // Follow the same idle path through START; add a gradual outward
-            // flourish as the cards light. Front guests clear the card fan.
-            float goodbye=Ease(openingAge,1.45f,Departed);
-            Vector3 radial=p-seat; radial.y=0;
-            if(radial.sqrMagnitude>.0001f)
-            {
-                radial.Normalize();
-                p+=new Vector3(radial.x*.30f,.23f,Mathf.Min(0,radial.z)*.22f)*goodbye;
-            }
             p.z=Mathf.Min(-.115f,p.z);
-            return p;
+            float u=Flight(slot,openingAge);
+            if(u<=0)return p;
+            var centre=PortalCentre(monitor);
+            float aperture=Mathf.Min(monitor.x,monitor.y)*.24f;
+            float winding=(slot%2==0?1:-1);
+            float angle=slot*2.40f+winding*Mathf.Max(0,u-.42f)*5.6f;
+            Vector3 spiral=new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0);
+            float entryDepth=Mathf.Min(.21f,Mathf.Max(.08f,-seat.z*.34f));
+            if(u<=.42f)
+            {
+                // Sweep along the outside of the chair first. A visitor behind the
+                // player reaches the glass by a shoulder, never through the face.
+                Vector3 start=HangOut(slot,cueTime-openingAge+Launch(slot),seat,monitor)-seat;
+                float heading=Mathf.Atan2(start.x,start.z);
+                Vector3 entry=centre+spiral*aperture-Vector3.forward*entryDepth;
+                var to=entry-seat;
+                float t=Ease(u,0,.42f);
+                float a=heading+Mathf.DeltaAngle(heading*Mathf.Rad2Deg,Mathf.Atan2(to.x,to.z)*Mathf.Rad2Deg)*Mathf.Deg2Rad*t;
+                float radius=Mathf.Lerp(new Vector2(start.x,start.z).magnitude,new Vector2(to.x,to.z).magnitude,t);
+                var around=seat+new Vector3(Mathf.Sin(a)*radius,Mathf.Lerp(start.y,to.y,t)+.08f*Mathf.Sin(t*Mathf.PI),Mathf.Cos(a)*radius);
+                around.z=Mathf.Min(-entryDepth,around.z);
+                return Vector3.Lerp(p,around,Ease(u,0,.22f));
+            }
+            float tIn=(u-.42f)/(GlassFraction-.42f);
+            // Suction builds as the throat narrows. Match the velocity on the
+            // far side of the glass, then let the visitor recede into the well.
+            float pull=tIn*tIn*(.30f+.70f*tIn);
+            float funnel=Mathf.Max(0,1-pull);
+            var q=centre+spiral*(aperture*funnel*funnel);
+            float beyond=tIn-1;
+            q.z=entryDepth*(beyond<0 ? -funnel : 2.7f*beyond/(1+1.9f*beyond));
+            return q;
         }
 
         public static float Scale(int slot,float cueTime,float openingAge=-1f)
         {
-            float size=slot==3?.087f:slot==2?.119f:.106f;
-            return size*Ease(cueTime,0,.47f)*(1-Ease(openingAge,2.15f,Departed));
+            float size=slot==2?.089f:slot==3||slot==5?.065f:.079f;
+            float u=Flight(slot,openingAge);
+            float room=1-.85f*Ease(u,.47f,GlassFraction);
+            float inner=.15f+.30f*Ease(u,GlassFraction,.91f);
+            return size*Ease(cueTime,0,.47f)*(u<GlassFraction?room:inner)*(1-Ease(u,.91f,1));
         }
 
         public static float Facing(int slot,float cueTime,Vector3 seat,Vector2 monitor,float openingAge=-1f)
@@ -99,18 +149,77 @@ namespace BlackGate
         public static float EyeVisibility(float distance) => Ease(distance,.25f,.45f);
     }
 
+    // One contact cycle per visitor. Track motion relative to the moving cloak
+    // so a finger passing through between two hand samples still reaches it.
+    public struct GhostHouseTap
+    {
+        Vector3? previousLeft, previousRight;
+        Vector3 recoil;
+        bool touching, playing;
+        float age;
+        public Vector3 Offset { get; private set; }
+        public float Squash { get; private set; }
+        public bool Triggered { get; private set; }
+
+        static bool Entered(Vector3? previous,Vector3? current,float radius,out Vector3 contact)
+        {
+            contact=default;
+            if(!previous.HasValue || !current.HasValue)return false;
+            Vector3 a=previous.Value, travel=current.Value-a;
+            float length=travel.sqrMagnitude;
+            if(a.sqrMagnitude<=radius*radius || length>.35f*.35f || length<1e-9f)return false;
+            float along=Mathf.Clamp01(-Vector3.Dot(a,travel)/length);
+            Vector3 closest=a+along*travel;
+            if(closest.sqrMagnitude>radius*radius)return false;
+            // Recover the entry face, including for a fast poke through the centre.
+            float entry=along-Mathf.Sqrt(Mathf.Max(0,radius*radius-closest.sqrMagnitude)/length);
+            contact=a+Mathf.Clamp01(entry)*travel;
+            return true;
+        }
+
+        public void Step(float dt,Vector3 centre,float scale,Vector3? left,Vector3? right)
+        {
+            Triggered=false;
+            if(dt<=0 || dt>.15f || scale<.03f){this=default;return;}
+            Vector3? l=left-centre, r=right-centre;
+            float radius=.66f*scale+.012f;
+            if(!touching && (!playing || age>.26f) &&
+                (Entered(previousLeft,l,radius,out var face) || Entered(previousRight,r,radius,out face)))
+            {
+                recoil=(-face.normalized+Vector3.up*.30f).normalized*(scale*.88f);
+                touching=playing=Triggered=true;
+                age=0;
+            }
+            float release=radius+.035f;
+            if(!(l.HasValue && l.Value.sqrMagnitude<release*release) &&
+               !(r.HasValue && r.Value.sqrMagnitude<release*release))touching=false;
+            previousLeft=l; previousRight=r;
+            if(!playing)return;
+            age+=dt;
+            if(age>=.62f){playing=false;Offset=Vector3.zero;Squash=0;return;}
+            float push=Mathf.SmoothStep(0,1,age/.10f)*(1-Mathf.SmoothStep(0,1,(age-.105f)/.49f));
+            Offset=recoil*push+Vector3.up*(scale*.13f*Mathf.Sin(push*Mathf.PI));
+            Squash=.19f*Mathf.Sin(Mathf.Min(1,age/.14f)*Mathf.PI)
+                  -.085f*Mathf.Sin(Mathf.Clamp01((age-.14f)/.31f)*Mathf.PI);
+        }
+    }
+
     sealed class GhostHouseVisitors
     {
         readonly Transform root;
+        readonly bool inside,outside;
         readonly Transform[] figures=new Transform[GhostHouseFlight.Count];
         readonly Material[] fabrics=new Material[GhostHouseFlight.Count];
+        readonly GhostHouseTap[] taps=new GhostHouseTap[GhostHouseFlight.Count];
+        int seed;
         readonly Mesh shroud;
         static readonly int Motion=Shader.PropertyToID("_VeilMotion");
         static readonly int Eyes=Shader.PropertyToID("_Eyes");
         static readonly int Lamp=Shader.PropertyToID("_LampDirection");
 
-        public GhostHouseVisitors(Kit kit,Transform frame)
+        public GhostHouseVisitors(Kit kit,Transform frame,bool inside,bool outside)
         {
+            this.inside=inside; this.outside=outside;
             root=Kit.Node(frame,"Lantern house visitors",Vector3.zero,Realm.RoomLayer);
             root.gameObject.SetActive(false);
             shroud=LanternVeil.Create();
@@ -128,36 +237,66 @@ namespace BlackGate
             }
         }
 
-        public void Apply(GateWire w)
+        public void Apply(GateWire w,float dt)
         {
             var run=w.rogue;
             bool playing=w.Is(Cue.RogueRun) && run!=null && run.titleStarted &&
                 (run.phase==RoguePhase.Title || run.phase==RoguePhase.Opening);
             float age=playing && run.phase==RoguePhase.Opening && run.openingReady ? w.cueTime-run.phaseAt : -1f;
             bool show=playing && age<GhostHouseFlight.Departed;
-            if(root.gameObject.activeSelf!=show)root.gameObject.SetActive(show);
+            if(root.gameObject.activeSelf!=show || (show && seed!=run.seed))
+            {
+                System.Array.Clear(taps,0,taps.Length);
+                if(show)seed=run.seed;
+                root.gameObject.SetActive(show);
+            }
             if(!show)return;
+            bool interactive=run.phase==RoguePhase.Title && !w.paused;
+            Vector3? left=(w.titleTipsMask&1)!=0?(Vector3?)w.titleLeftTip:null;
+            Vector3? right=(w.titleTipsMask&2)!=0?(Vector3?)w.titleRightTip:null;
             for(int i=0;i<figures.Length;i++)
             {
                 var t=figures[i];
                 float clock=w.cueTime;
                 Vector3 p=GhostHouseFlight.Position(i,clock,w.seat,w.size,age);
-                t.localPosition=p;
+                float scale=GhostHouseFlight.Scale(i,clock,age)*GhostHouseFlight.EyeVisibility(Vector3.Distance(p,w.eye));
+                bool inCourt=p.z>=0;
+                bool visible=scale>.0001f && (inCourt ? inside : outside);
+                if(t.gameObject.activeSelf!=visible)t.gameObject.SetActive(visible);
+                if(!visible){taps[i]=default;continue;}
+                t.gameObject.layer=inCourt ? Realm.ScreenLayer : Realm.RoomLayer;
+                taps[i].Step(w.paused ? 0 : dt,p,scale,interactive ? left : null,interactive ? right : null);
+                Vector3 nudged=p+taps[i].Offset;
+                if(age<0)nudged.z=Mathf.Min(-.115f,nudged.z);
+                // Tighten to the throat of the vortex so the same body never
+                // hangs over the glass on both displays during the hand-off.
+                if(age>=0)scale=Mathf.Min(scale,Mathf.Abs(nudged.z)*.77f);
+                t.localPosition=nudged;
                 // The eyes acquire the other ghost just before the body turns.
                 float facing=GhostHouseFlight.Facing(i,Mathf.Max(0,clock-.16f),w.seat,w.size,age);
                 var friend=GhostHouseFlight.Position(i^1,clock,w.seat,w.size,age)-p;
                 float nod=Mathf.Sin(clock*2.2f+i);
                 var rotation=Quaternion.Euler(3*nod,facing,5*Mathf.Cos(clock*1.6f+i));
+                float flight=GhostHouseFlight.Flight(i,age);
+                if(flight>0)
+                {
+                    var direction=GhostHouseFlight.Position(i,clock+.018f,w.seat,w.size,age+.018f)-p;
+                    if(direction.sqrMagnitude>1e-8f)
+                        rotation=Quaternion.Slerp(rotation,Quaternion.FromToRotation(rotation*Vector3.up,direction.normalized)*rotation,
+                            Mathf.SmoothStep(0,1,flight/.31f));
+                }
                 t.localRotation=rotation;
-                float scale=GhostHouseFlight.Scale(i,clock,age)*GhostHouseFlight.EyeVisibility(Vector3.Distance(p,w.eye));
-                t.localScale=new Vector3(1-.026f*nod,1+.045f*nod,1-.026f*nod)*scale;
+                float funnelStretch=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.44f,.76f,flight))
+                    *(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.82f,1,flight)));
+                float squeeze=taps[i].Squash-.20f*Mathf.Sin(flight*Mathf.PI)-.26f*funnelStretch;
+                t.localScale=new Vector3(1-.026f*nod+.56f*squeeze,1+.045f*nod-squeeze,1-.026f*nod+.56f*squeeze)*scale;
                 var localFriend=Quaternion.Inverse(rotation)*friend.normalized;
-                var previous=GhostHouseFlight.Position(i,Mathf.Max(0,clock-.07f),w.seat,w.size,age);
+                var previous=GhostHouseFlight.Position(i,Mathf.Max(0,clock-.07f),w.seat,w.size,age-.07f);
                 var drag=Quaternion.Inverse(rotation)*Vector3.ClampMagnitude((previous-p)*5f,.19f);
                 float blinkPhase=Mathf.Repeat(clock+i*1.43f,4.35f+.37f*i);
                 float eyeOpen=Mathf.SmoothStep(.12f,1,Mathf.InverseLerp(.025f,.118f,Mathf.Abs(blinkPhase-1.8f)));
                 var cloth=fabrics[i];
-                cloth.SetVector(Eyes,new Vector4(localFriend.x*.044f,localFriend.y*.026f,eyeOpen,0));
+                cloth.SetVector(Eyes,new Vector4(localFriend.x*.044f,localFriend.y*.026f,eyeOpen*(1-3*Mathf.Max(0,squeeze)),0));
                 cloth.SetVector(Motion,new Vector4(drag.x,drag.z,clock,i*1.72f));
                 cloth.SetVector(Lamp,root.TransformDirection(-p.normalized));
             }

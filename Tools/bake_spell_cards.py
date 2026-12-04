@@ -224,7 +224,7 @@ if __name__=="__main__":
         for name in selected:card(ids.index(name))
         raise SystemExit(0)
 for k in range(len(cards)):card(k)
-for mode,phrase in [('Hands','AIM  /  PINCH OR PRESS TRIGGER'),('Desktop','CLICK A SPELL   /   1   2   3')]:
+for mode,phrase in [('Hands','POINT OR LOOK AT A CARD, THEN PINCH'),('Desktop','CLICK A SPELL   /   1   2   3')]:
     im=Image.new('RGB',(768,78),(33,24,47));d=ImageDraw.Draw(im)
     d.rounded_rectangle((4,4,763,73),21,outline=(211,176,121),width=3)
     d.text((384,38),phrase,anchor='mm',font=font('Mono-SemiBold',26),fill=(249,226,188))

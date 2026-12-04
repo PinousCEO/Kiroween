@@ -54,7 +54,7 @@ namespace BlackGate
             {
                 using(var host=new GateLink(false,0))
                 using(var guest=new GateLink(true,host.BoundPort,IPAddress.Loopback))
-                foreach(var card in new[]{RogueAugment.Lance,RogueAugment.Nova,RogueAugment.Chain,RogueAugment.Aegis,RogueAugment.Recall})
+                foreach(var card in new[]{RogueAugment.Lance,RogueAugment.Nova,RogueAugment.Chain,RogueAugment.Aegis})
                 {
                     var run=OpeningFor(card);roguePayload[0]=run;RecordRogueInput();s.Touch();
                     var spell=RogueRun.CardSpell((int)card);
@@ -87,17 +87,14 @@ namespace BlackGate
                                 ? run.enemies[0].Position(s.cueTime) : new Vector3(-.025f,.02f,.155f);
                             RogueTestAim(aim);
                             if(local==castFrame)
-                            {
-                                if(card==RogueAugment.Recall)sim.recallSerial++;
-                                else FireAtRogue(aim);
-                            }
+                                FireAtRogue(aim);
                         }
                         host.Tick(null,Snapshot());guest.Tick(sim,null);
                         maxPacket=Math.Max(maxPacket,host.LastPacketSize);
                         if(guest.wire?.rogue is RogueRun copy && copy.seed==run.seed && copy.phase==RoguePhase.Wave)
                         {
                             var relay=RealmProofCast(copy,spell);
-                            wireEffect |= card==RogueAugment.Recall?copy.recallAt>=run.phaseAt:relay!=null;
+                            wireEffect |= relay!=null;
                             wireMove |= Array.Exists(copy.enemies,e=>e.seed>=610 && e.seed<=611 && e.state==RogueEnemyState.Returning);
                             if(proof==null && relay!=null && guest.wire.cueTime>=relay.realmAt)
                                 proof=JsonUtility.FromJson<GateWire>(JsonUtility.ToJson(guest.wire));
@@ -128,19 +125,19 @@ namespace BlackGate
                         }
                         yield return null;
                     }
-                    bool transfers=card==RogueAugment.Lance || card==RogueAugment.Nova || card==RogueAugment.Recall;
+                    bool transfers=card==RogueAugment.Lance || card==RogueAugment.Nova;
                     int moved=Array.FindAll(run.enemies,e=>(e.seed==610 || e.seed==611) && e.state==RogueEnemyState.Inside && e.Position(s.cueTime).z>0).Length;
                     int damage=12-run.enemies[2].hp-run.enemies[3].hp;
                     Require(wireEffect && maxPacket<8192,"visible event delivered to remote snapshot "+card);
                     if(transfers)Require(wireMove && moved>0,"room creature entered physical aperture then arena "+card);
-                    if(card!=RogueAugment.Recall)Require(damage>0,"inside creatures received cross-pane hit "+card);
+                    Require(damage>0,"inside creatures received cross-pane hit "+card);
                     if(card==RogueAugment.Aegis)Require(run.boss.hearts==run.maxHearts && run.aegisBlockAt>run.phaseAt,"real contact intercepted");
                     if(proof!=null)CheckRelayPixels(proof,spell);
                     outcomes.AppendLine(card+"\t"+moved+"\t"+damage+"\t"+maxPacket);
                 }
                 File.WriteAllText(Path.Combine(Evidence,"chapters.tsv"),markers.ToString());
                 File.WriteAllText(Path.Combine(Evidence,"effects.tsv"),outcomes.ToString());
-                File.WriteAllText(Path.Combine(Evidence,"PASSED.txt"),frame+" simulated frames, 30 Hz, five MR picks. "+maxPacket+" bytes peak loopback.");
+                File.WriteAllText(Path.Combine(Evidence,"PASSED.txt"),frame+" simulated frames, 30 Hz, four MR picks. "+maxPacket+" bytes peak loopback.");
                 Debug.Log("ROGUE REALM MAGIC PASSED "+frame+" frames");
             }
             finally{RenderTexture.ReleaseTemporary(target);Destroy(image);}
