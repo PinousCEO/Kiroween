@@ -2,7 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>달의 문 · 모니터와 Quest 오프닝</title>
+<title>첫 주문 · 모니터와 Quest 오프닝</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,"Malgun Gothic",sans-serif;color:#f6eddc;background:#111720}
 *{box-sizing:border-box}body{margin:0}main{width:min(1450px,94%);margin:0 auto;padding:clamp(24px,5vw,72px) 0 46px}
@@ -19,14 +19,14 @@ a{color:#b6e8de}.error{color:#ffbc91}.pose{display:inline-flex;align-items:cente
 @media(max-width:780px){.views{grid-template-columns:1fr}.controls{gap:8px}main{width:92%}header{gap:12px}.views{gap:15px}canvas{max-height:47vh;object-fit:contain}}
 </style>
 <main>
-<header><h1>달의 문</h1><p>시계가 열리고 세 줄기 불빛이 모니터 유리를 건넌다. 손을 뻗으면 첫 주문을 고를 수 있다.</p></header>
+<header><h1>첫 주문</h1><p>전투가 시작될 안뜰에 세 불씨가 맺힌다. 유리를 건너온 카드 중 하나를 골라 첫 주문을 익힌다.</p></header>
 <div class="views">
-<figure><figcaption><h2>모니터 출력</h2><p>달 시계 안에서 열리는 실제 게임 아레나</p></figcaption><canvas id="pc" width="880" height="495" aria-label="모니터 안의 오프닝"></canvas></figure>
+<figure><figcaption><h2>모니터 출력</h2><p>전투 경기장의 등불과 돌 아치 사이에 맺히는 불씨</p></figcaption><canvas id="pc" width="880" height="495" aria-label="경기장 안에서 출발하는 주문 불씨"></canvas></figure>
 <figure><figcaption><h2>Quest에서 보는 합성</h2><p>점선 바탕은 실제 방이 보일 자리 · 시점을 옮겨 카드 깊이 확인</p></figcaption><canvas id="mr" width="880" height="495" aria-label="실제 모니터 영상 위에 더해지는 세 줄기 빛과 입체 카드"></canvas></figure>
 </div>
 <div class="controls"><button id="play" type="button">▶ 재생</button><button id="reset" type="button">처음으로</button><input id="scrub" type="range" min="0" max="4.4" step=".005" value="0" aria-label="오프닝 재생 위치"><output id="clock">0.00 / 4.40 s</output></div>
-<div class="marks"><button data-t="0">닫힌 문</button><button data-t="2.175">유리 통과</button><button data-t="2.985">카드 점화</button><button data-t="4.4">선택 가능</button></div>
-<footer><label class="pose">Quest 시점 좌우 <input id="head" type="range" min="-.15" max=".15" value=".055" step=".005" aria-label="모니터 중심에서 머리 좌우 거리"></label>　게임의 경로와 타이밍을 사용한 연출 시안입니다. 실기기 영상은 별도 검수가 필요합니다. <a href="../../../BlackGate/Assets/BlackGate/Resources/RogueOpening/MoonCourt.png">원본 키 아트</a></footer>
+<div class="marks"><button data-t="0">경기장</button><button data-t=".9">불씨 맺힘</button><button data-t="2.175">유리 통과</button><button data-t="2.985">카드 점화</button><button data-t="4.4">선택 가능</button></div>
+<footer><label class="pose">Quest 시점 좌우 <input id="head" type="range" min="-.15" max=".15" value=".055" step=".005" aria-label="모니터 중심에서 머리 좌우 거리"></label>　경기장 캡처와 게임의 비행 경로를 합성한 연출 시안입니다. <a href="../../../BlackGate/Assets/BlackGate/Resources/RogueOpening/CourtStandby.jpg">게임 대기 화면 원본</a></footer>
 <p class="error" id="error" role="status"></p>
 </main>
 <script>
@@ -37,11 +37,11 @@ const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const smooth=x=>(x=clamp(x),x*x*(3-2*x));
 const mix=(a,b,f)=>a+(b-a)*f;
 const duration=4.40,flight=1.65,depart=i=>1.12+i*.23;
-const colors=['#9effe7','#ffd897','#d4b6ff'];
+const colors=['#74f5c5','#be9cff','#ffd062'];
 const pc=find('pc').getContext('2d'),mr=find('mr').getContext('2d');
 const cardNames=['Lance','Recall','Mine'];
 const load=src=>{const img=new Image();img.onload=draw;img.onerror=()=>find('error').textContent='에셋을 읽지 못했습니다. 저장소의 Art 폴더에서 이 HTML을 열어 주세요.';img.src=src;return img;};
-const plate=load(base+'RogueOpening/MoonCourt.png'),arena=load('../../../QA/RogueRun/arena-monitor.jpg');
+const arena=load(base+'RogueOpening/CourtStandby.jpg');
 const cards=cardNames.map(name=>load(base+'RogueCards/'+name+'.png'));
 const W=880,H=495,screenW=.56,screenH=.315,depth=.66;
 const full={x:0,y:0,w:W,h:H},glass={x:126,y:64,w:628,h:353.25};
@@ -67,13 +67,17 @@ function art(ctx,img,r){if(img.complete&&img.naturalWidth){const k=Math.max(r.w/
 function circular(ctx,x,y,rad,ink,width){ctx.beginPath();ctx.arc(x,y,rad,0,2*Math.PI);ctx.strokeStyle=ink;ctx.lineWidth=width;ctx.stroke();}
 function display(ctx,r){
   ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();ctx.fillStyle='#172733';ctx.fillRect(r.x,r.y,r.w,r.h);
-  art(ctx,plate,r);
-  const x=r.x+.50*r.w,y=r.y+.425*r.h,iris=smooth((time-1.10)/1.95);
-  if(iris<1){ctx.save();ctx.globalAlpha=(1-iris)*.83;ctx.translate(x,y);ctx.rotate(time*.25);
-    ctx.strokeStyle='#f6cd82';ctx.lineWidth=r.h*.002;
-    for(let i=0;i<48;i++){ctx.rotate(Math.PI/24);ctx.beginPath();ctx.moveTo(0,r.h*.132);ctx.lineTo(0,r.h*(i%4===0?.149:.137));ctx.stroke();}ctx.restore();}
-  if(iris>0){ctx.save();ctx.beginPath();const rr=r.w*.78*iris;ctx.arc(x,y,rr,0,2*Math.PI);ctx.clip();art(ctx,arena,r);ctx.restore();
-    if(iris<1){ctx.save();ctx.globalAlpha=.82*Math.sin(Math.PI*iris);ctx.shadowBlur=12;ctx.shadowColor='#fff2ab';circular(ctx,x,y,rr,'#ffde8f',Math.max(1,r.h*.007*(1-iris)));ctx.restore();}}
+  art(ctx,arena,r);
+  for(let i=0;i<3;i++){
+    if(time>=depart(i)) continue;
+    const kindle=smooth((time-.20-.12*i)/.42);
+    if(kindle===0)continue;
+    const [x,y]=project(path(i,0),r), k=r.w/W;
+    const radius=(2.2+1.4*kindle)*k;
+    ctx.save();ctx.globalAlpha=kindle;ctx.fillStyle=colors[i];ctx.shadowColor=colors[i];ctx.shadowBlur=8*k;
+    ctx.beginPath();ctx.moveTo(x,y-radius);ctx.lineTo(x+radius*.65,y);ctx.lineTo(x,y+radius);ctx.lineTo(x-radius*.65,y);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#fff6e0';ctx.fillRect(x-.75*k,y-.75*k,1.5*k,1.5*k);ctx.restore();
+  }
   wisps(ctx,r,false);ctx.restore();
 }
 function wisps(ctx,r,outside){
@@ -87,7 +91,7 @@ function wisps(ctx,r,outside){
         ctx.strokeStyle=ink;ctx.lineWidth=(1.2+4.4*j/22)*k;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();}
       if(f<1&&(outside?f>=.5:f<.5)){let [x,y]=project(path(i,f),r);ctx.shadowBlur=16*k;ctx.globalAlpha=1;ctx.fillStyle='#ffffed';ctx.beginPath();ctx.arc(x,y,4.7*k,0,Math.PI*2);ctx.fill();}
       ctx.restore();}
-    const ripple=clamp((f-.44)/.22);if(ripple>0&&ripple<1){const p=project(path(i,.5),r);ctx.save();ctx.globalAlpha=.8*(1-ripple);circular(ctx,p[0],p[1],(3+24*ripple)*k,ink,2*k);ctx.restore();}
+    const ripple=clamp((f-.44)/.22);if(ripple>0&&ripple<1){const p=project(path(i,.5),r);ctx.save();ctx.globalAlpha=.65*(1-ripple);circular(ctx,p[0],p[1],(3+24*ripple)*k,ink,1.6*k);ctx.restore();}
   }
 }
 function mrCard(i){

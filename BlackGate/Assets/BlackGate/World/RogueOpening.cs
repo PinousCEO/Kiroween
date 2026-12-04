@@ -6,6 +6,8 @@ namespace BlackGate
     public static class RogueOpening
     {
         public const float Duration=4.40f, Flight=1.65f;
+        public const string CourtCapture="RogueOpening/CourtStandby";
+        public const float CourtFade=.65f;
         public static float Depart(int slot) => 1.12f+.23f*slot;
         public static float CardReveal(int slot,float age) =>
             Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,.43f,age-Depart(slot)-Flight));
@@ -60,42 +62,44 @@ namespace BlackGate
         }
     }
 
-    // Only the physical PC paints the illustration. Quest sees the real
-    // monitor in passthrough and draws only the part of a wisp in the room.
+    // Only the PC covers its camera with the last loading frame. Once the live
+    // court is ready the cover fades away across the whole calibrated screen.
     sealed class RogueOpeningPanel
     {
         readonly Transform panel;
         readonly Material ink;
-        ResourceRequest art;
-        static readonly int Dial=Shader.PropertyToID("_Dial"), HasArt=Shader.PropertyToID("_HasArt");
+        readonly Texture2D capture;
+        static readonly int Frame=Shader.PropertyToID("_CourtFrame");
+        float revealedAt=-1;
         public RogueOpeningPanel(Kit kit,Transform frame)
         {
-            ink=kit.Own(new Material(kit.Shader("BlackGate/MoonDial")));
-            panel=kit.Panel(frame,"Moon dial inside the glass",Vector3.zero,Quaternion.identity,
+            ink=kit.Own(new Material(kit.Shader("BlackGate/CourtStandby")));
+            panel=kit.Panel(frame,"Lantern Court loading frame",Vector3.zero,Quaternion.identity,
                 Vector2.one,ink,Realm.ScreenLayer,Realm.ScreenLight);
-            art=Resources.LoadAsync<Texture2D>("RogueOpening/MoonCourt");
+            capture=Resources.Load<Texture2D>(RogueOpening.CourtCapture);
+            if (capture) ink.mainTexture=capture;
         }
 
         public void Apply(GateWire w,bool opening,bool standby)
         {
-            float age=opening && w.rogue.openingReady ? w.cueTime-w.rogue.phaseAt : -1;
-            bool visible=(opening || standby) && age<3.45f;
+            if (opening) revealedAt=w.rogue.openingReady ? w.rogue.phaseAt : -1;
+            else if (!w.Is(Cue.RogueRun)) revealedAt=-1;
+            // Skip unlocks the draft immediately. Finish any short pending
+            // visual blend without keeping input or the game clock waiting.
+            float age=revealedAt<0 ? 0 : Mathf.Max(0,w.cueTime-revealedAt);
+            bool blending=revealedAt>=0 && age<RogueOpening.CourtFade;
+            bool visible=capture && (standby || (opening && revealedAt<0) || blending);
             if (panel.gameObject.activeSelf!=visible) panel.gameObject.SetActive(visible);
             if (!visible) return;
-            if (art!=null && art.isDone)
-            {
-                var texture=art.asset as Texture2D;
-                if (texture) { ink.mainTexture=texture; ink.SetFloat(HasArt,1); }
-                art=null;
-            }
             const float depth=.002f;
             float eyeDistance=Mathf.Max(.045f,-w.eye.z);
             float overscan=1+depth/eyeDistance;
             panel.localPosition=new Vector3(w.eye.x*(1-overscan),w.eye.y*(1-overscan),depth);
             panel.localScale=new Vector3(w.size.x*overscan*1.004f,w.size.y*overscan*1.004f,1);
-            ink.SetVector(Dial,new Vector4(age<0 ? Time.unscaledTime : age,
-                Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.10f,3.05f,age)),
-                Mathf.InverseLerp(2.55f,3.45f,age),w.size.x/Mathf.Max(.01f,w.size.y)));
+            float displayAspect=w.size.x/Mathf.Max(.01f,w.size.y);
+            float ratio=displayAspect*capture.height/capture.width;
+            ink.SetVector(Frame,new Vector4(Mathf.Min(1,ratio),Mathf.Min(1,1/ratio),
+                1-Mathf.SmoothStep(0,1,age/RogueOpening.CourtFade),0));
         }
 
         public void Dispose() { if(panel) Object.Destroy(panel.gameObject); }
@@ -105,12 +109,23 @@ namespace BlackGate
     {
         void DrawOpeningWisps(GateWire w,float age)
         {
-            for (int slot=0;slot<3;slot++)
+            var choices=w.rogue.choices;
+            if(choices==null) return;
+            float scale=Mathf.Min(w.size.x*.82f,w.size.y);
+            for (int slot=0;slot<Mathf.Min(3,choices.Length);slot++)
             {
+                if((uint)choices[slot]>=(uint)RogueRun.CardCount) continue;
+                Color ink=RogueRun.CardInk((RogueAugment)choices[slot]);
                 float flight=(age-RogueOpening.Depart(slot))/RogueOpening.Flight;
-                if (flight<0 || flight>1.30f) continue;
-                Color ink=slot==0?Teal:slot==1?Gold:Lilac;
-                float scale=Mathf.Min(w.size.x*.82f,w.size.y);
+                if(flight<0)
+                {
+                    float kindle=Mathf.SmoothStep(0,1,(age-.20f-slot*.12f)/.42f);
+                    Vector3 source=RogueOpening.WispPosition(slot,0,w.size);
+                    Glow(source,scale*.069f*kindle,Alpha(ink,.73f*kindle));
+                    Glow(source,scale*.030f*kindle,Alpha(Pearl,kindle));
+                    continue;
+                }
+                if(flight>1.30f) continue;
                 float tail=Mathf.Clamp01(flight-.27f), nose=Mathf.Clamp01(flight);
                 Vector3 p=RogueOpening.WispPosition(slot,nose,w.size);
                 // Two counterwound strands tighten to the same point at the glass.

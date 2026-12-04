@@ -276,17 +276,7 @@ namespace BlackGate
         sealed class RuneSeal : VisualElement
         {
             RogueAugment rune;
-            static readonly Color[] inks =
-            {
-                new Color32(255,154,100,255), new Color32(143,230,245,255),
-                new Color32(243,206,107,255), new Color32(190,156,255,255),
-                new Color32(105,231,206,255), new Color32(246,163,208,255),
-                new Color32(198,232,145,255), new Color32(116,245,197,255), new Color32(255,166,75,255),
-                new Color32(255,131,192,255), new Color32(180,155,255,255), new Color32(255,208,98,255),
-                new Color32(254,95,125,255), new Color32(144,217,255,255),new Color32(132,246,214,255)
-            };
-
-            public static Color Ink(RogueAugment value) => inks[(int)value];
+            public static Color Ink(RogueAugment value) => RogueRun.CardInk(value);
             public RuneSeal()
             {
                 pickingMode = PickingMode.Ignore;

@@ -152,7 +152,7 @@ namespace BlackGate.EditorTools
         [MenuItem("Black Gate/Check spell runs")]
         public static void Run()
         {
-            VerifyMoonDialOpening();
+            VerifyCourtOpening();
             VerifyAttack(RogueAugment.Ember,2,1);
             VerifyAttack(RogueAugment.Frost,1,0);
             VerifyAttack(RogueAugment.Chain,1,2);
@@ -183,7 +183,7 @@ namespace BlackGate.EditorTools
             Debug.Log("ROGUE RULES PASSED: "+tested+" seeded full runs, repeat-seed replay, 15 draft cards, 12 active abilities, 3 passives, spell switching, impact timing, paid recall and legacy ranks");
         }
 
-        static void VerifyMoonDialOpening()
+        static void VerifyCourtOpening()
         {
             var head=HeadSample.Simulated();
             var run=RogueRun.Create(81);

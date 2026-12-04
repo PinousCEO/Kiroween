@@ -167,7 +167,7 @@ MonoBehaviour:
     asset: {fileID: 4800000, guid: 93e686609a2a4624197c63bf78daa033, type: 3}
   - key: shader/BlackGate/Veil
     asset: {fileID: 4800000, guid: 4ca7aa27f97b5ca42bf21af76ff51af7, type: 3}
-  - key: shader/BlackGate/MoonDial
+  - key: shader/BlackGate/CourtStandby
     asset: {fileID: 4800000, guid: b4ffa46ef3c146ada44d22a03da31cc7, type: 3}
   - key: shader/BlackGate/Vortex
     asset: {fileID: 4800000, guid: bf30cdfeba9105041ba209b99fd8f301, type: 3}

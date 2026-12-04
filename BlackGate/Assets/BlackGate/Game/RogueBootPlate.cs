@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace BlackGate
 {
-    // Lightweight PC-only first frame while the illustrated plate loads and the main scene is prepared.
+    // The first PC frame is a capture of the same court that the arena camera will render.
     // The headset shows passthrough until a surveyed surface is available.
     public sealed class RogueBootPlate : MonoBehaviour
     {
@@ -28,7 +28,7 @@ namespace BlackGate
 
         IEnumerator PaintThenInitialize(Action initialize)
         {
-            var request = Resources.LoadAsync<Texture2D>("RogueOpening/MoonCourt");
+            var request = Resources.LoadAsync<Texture2D>(RogueOpening.CourtCapture);
             yield return request;
             court = request.asset as Texture2D;
             // Allow the plate to reach a rendered frame before synchronous scene construction.
@@ -53,7 +53,7 @@ namespace BlackGate
             caption.fontSize = Mathf.RoundToInt(h * .38f);
             caption.normal.textColor = new Color(.99f, .90f, .72f);
             GUI.color = Color.white;
-            GUI.Label(new Rect(0, Screen.height-h, Screen.width, h), "Preparing the moon gate", caption);
+            GUI.Label(new Rect(0, Screen.height-h, Screen.width, h), "Preparing Lantern Court", caption);
         }
     }
 }

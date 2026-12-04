@@ -144,6 +144,15 @@ namespace BlackGate
             new Card("Moon Glaive","Throw a crescent through the glass. Catch its return for mana.",SpellKind.Glaive,12)
         };
         public static int CardCount => cards.Length;
+        // The selection seals and the wisps which become them have the same ink.
+        static readonly Color32[] cardInks = {
+            new Color32(255,154,100,255), new Color32(143,230,245,255), new Color32(243,206,107,255),
+            new Color32(190,156,255,255), new Color32(105,231,206,255), new Color32(246,163,208,255),
+            new Color32(198,232,145,255), new Color32(116,245,197,255), new Color32(255,166,75,255),
+            new Color32(255,131,192,255), new Color32(180,155,255,255), new Color32(255,208,98,255),
+            new Color32(254,95,125,255), new Color32(144,217,255,255), new Color32(132,246,214,255)
+        };
+        public static Color CardInk(RogueAugment card) => cardInks[(int)card];
         public static string CardName(int card) => cards[card].name;
         public static string CardDescription(int card) => cards[card].description;
         public static SpellKind CardSpell(int card) => cards[card].spell;
