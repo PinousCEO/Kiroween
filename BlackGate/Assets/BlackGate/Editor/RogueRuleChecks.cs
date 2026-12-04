@@ -153,6 +153,7 @@ namespace BlackGate.EditorTools
         public static void Run()
         {
             VerifyCourtOpening();
+            VerifyGhostHouseVisitors();
             VerifyAttack(RogueAugment.Ember,2,1);
             VerifyAttack(RogueAugment.Frost,1,0);
             VerifyAttack(RogueAugment.Chain,1,2);
@@ -186,6 +187,31 @@ namespace BlackGate.EditorTools
         static void VerifyCourtOpening()
         {
             var head=HeadSample.Simulated();
+            var lobby=RogueRun.Create(82);
+            lobby.ShowTitle(2);
+            lobby.mana=0;
+            lobby.Step(20,1,head);
+            Require(lobby.titleStarted && lobby.phase==RoguePhase.Title && lobby.wave==0 &&
+                lobby.mana==0 && !lobby.Choose(0,20) && !lobby.StartFromTitle(20),
+                "the title accepted combat, a card or an unready start");
+            lobby.titleReady=true;
+            var liveTitle=JsonUtility.FromJson<RogueRun>(JsonUtility.ToJson(lobby));
+            Require(liveTitle.titleStarted && liveTitle.titleReady && liveTitle.phase==RoguePhase.Title &&
+                liveTitle.StartFromTitle(21) && !liveTitle.StartFromTitle(22) &&
+                liveTitle.phase==RoguePhase.Opening && liveTitle.phaseAt==21 && !liveTitle.openingReady,
+                "a resumed title did not issue exactly one opening");
+            foreach(var size in new[]{new Vector2(.56f,.315f),new Vector2(.48f,.36f),new Vector2(.8f,.25f)})
+            {
+                // Aspect-fit the printed button in physical metres, independently of the shader.
+                float width=Mathf.Min(size.x,size.y*RogueOpening.TitleAspect);
+                float height=width/RogueOpening.TitleAspect;
+                var pointer=new Vector3(width*.207f,-height*.244f,-.55f);
+                Require(RogueOpening.StartHit(pointer,Vector3.forward,size) &&
+                    !RogueOpening.StartHit(pointer,Vector3.back,size) &&
+                    !RogueOpening.StartHit(new Vector3(0,0,-.55f),Vector3.forward,size) &&
+                    !RogueOpening.StartHit(new Vector3(size.x*.49f,-size.y*.48f,-.55f),Vector3.forward,size),
+                    "the physical start ray diverged from the title plaque or accepted background");
+            }
             var run=RogueRun.Create(81);
             string deck=string.Join(",",run.choices);
             run.BeginOpening(5);

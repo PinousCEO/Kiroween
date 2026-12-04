@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 
 namespace BlackGate
 {
-    public enum RoguePhase { Draft, Wave, Boss, Won, Lost, Opening }
+    public enum RoguePhase { Draft, Wave, Boss, Won, Lost, Opening, Title }
     public enum RogueAugment { Ember, Frost, Chain, Recall, Reservoir, Surge, Ward, Lance, Fan, Nova, Echo, Mine, Leech, Aegis, Glaive }
     public enum SpellKind { Bolt, Ember, Frost, Chain, Recall, Lance, Fan, Nova, Echo, Mine, Leech, Aegis, Glaive }
     public enum RogueKind { Ghost, Pumpkin, Wraith }
@@ -615,7 +615,7 @@ namespace BlackGate
         public void Step(float t, float dt, HeadSample head)
         {
             if(HoldingSoulBomb && (!SoulBombsActive || head==null || !head.tracked)) DropSoulBomb(t);
-            if (head==null || Over || phase==RoguePhase.Draft || phase==RoguePhase.Opening) return;
+            if (head==null || (phase!=RoguePhase.Wave && phase!=RoguePhase.Boss)) return;
             mana=Mathf.Min(maxMana,mana+Mathf.Max(0,dt)*(6+2*ranks[(int)RogueAugment.Reservoir]));
             AdvanceSoulBombs(t,head.size);
             if(Over)return;
@@ -646,7 +646,7 @@ namespace BlackGate
             if (RoyalPreview)
                 roguePayload[0].BeginRoyalEncounter(s.cueTime,head);
             else if (!rehearsal)
-                roguePayload[0].BeginOpening(s.cueTime);
+                roguePayload[0].ShowTitle(s.cueTime);
             RecordRogueInput();
             gripWasLive=live;
             resumeRogueInput=false;
@@ -667,6 +667,8 @@ namespace BlackGate
             if (Rogue!=null && Rogue.HoldingSoulBomb) Rogue.DropSoulBomb(s.cueTime);
             resumeRogueInput=true;
             RogueAimedCard=-1;
+            if (Rogue!=null && Rogue.phase==RoguePhase.Title)
+                Rogue.titleReady=Rogue.titleFocus=false;
         }
 
         public bool PickRogueCard(int slot)
@@ -715,6 +717,25 @@ namespace BlackGate
                 RogueAimedCard=RogueDraft.Hit(from,dir,head.size);
             else if (RogueRun.GlassRay(from,dir,head.size,out var p))
                 RogueAimedCard=ui.RogueCardAt(new Vector2(.5f+p.x/head.size.x,.5f-p.y/head.size.y));
+        }
+
+        void TickRogueTitle(RogueRun run,float t,bool pick,bool ignore)
+        {
+            // Ignore input captured during survey, initialization, or a reconnect.
+            bool prepared=stage.RogueArenaReady && (!live || (head.reportsArenaReady && head.readyArenaSeed==run.seed));
+            bool armed=prepared && run.titleReady && !ignore;
+            run.titleReady=prepared;
+            var mouse=Mouse.current;
+            bool hover=RogueMouseRay(out var origin,out var direction) && RogueOpening.StartHit(origin,direction,head.size);
+            bool click=hover && mouse!=null && mouse.leftButton.wasPressedThisFrame;
+            bool hasAim=head.fingerValid || head.handValid;
+            var pointer=head.fingerValid ? head.finger : head.hand;
+            var forward=head.fingerValid ? head.fingerForward : head.handForward;
+            bool handHover=live && hasAim && RogueOpening.StartHit(pointer,forward,head.size);
+            bool pinched=live && pick && head.selectRayValid
+                && RogueOpening.StartHit(head.selectOrigin,head.selectDirection,head.size);
+            run.titleFocus=prepared && (handHover || hover);
+            if (armed && (click || pinched || Press(Key.Space)) && run.StartFromTitle(t)) s.Touch();
         }
 
         bool MouseBombRay(RogueRun run, float t, out Vector3 palm, out Vector3 direction)
@@ -796,6 +817,11 @@ namespace BlackGate
             gripWasLive=live;
             resumeRogueInput=false;
             float t=s.cueTime;
+            if (run.phase==RoguePhase.Title)
+            {
+                TickRogueTitle(run,t,pick,ignore);
+                return;
+            }
             if (run.phase==RoguePhase.Opening)
             {
                 bool remoteReady=!live || !head.reportsArenaReady || head.readyArenaSeed==run.seed;

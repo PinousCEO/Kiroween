@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace BlackGate
 {
@@ -7,7 +8,24 @@ namespace BlackGate
     {
         public const float Duration=4.40f, Flight=1.65f;
         public const string CourtCapture="RogueOpening/CourtStandby";
+        public const string TitleCapture="RogueOpening/GhostHouseTitle";
+        public const float TitleAspect=1672f/941f;
         public const float CourtFade=.65f;
+        // Coordinates of the clickable brass plaque in the source artwork, bottom-left origin.
+        public static readonly Rect StartPlaque=Rect.MinMaxRect(.532f,.183f,.882f,.329f);
+
+        public static Vector2 TitleUVScale(float displayAspect)
+        {
+            float ratio=Mathf.Max(.01f,displayAspect)/TitleAspect;
+            return new Vector2(Mathf.Max(1,ratio),Mathf.Max(1,1/ratio));
+        }
+
+        public static bool StartHit(Vector3 origin,Vector3 direction,Vector2 size)
+        {
+            if (size.x<=0 || size.y<=0 || !RogueRun.GlassRay(origin,direction,size,out var hit)) return false;
+            var uv=new Vector2(hit.x/size.x,hit.y/size.y);
+            return StartPlaque.Contains(Vector2.one*.5f+Vector2.Scale(uv,TitleUVScale(size.x/size.y)));
+        }
         public static float Depart(int slot) => 1.12f+.23f*slot;
         public static float CardReveal(int slot,float age) =>
             Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,.43f,age-Depart(slot)-Flight));
@@ -33,6 +51,26 @@ namespace BlackGate
     public sealed partial class RogueRun
     {
         public bool openingReady;
+        public bool titleStarted,titleReady,titleFocus;
+
+        public void ShowTitle(float now)
+        {
+            if (phase!=RoguePhase.Draft || wave!=0) return;
+            phase=RoguePhase.Title;
+            phaseAt=now;
+            titleStarted=true;
+            titleReady=titleFocus=false;
+        }
+
+        public bool StartFromTitle(float now)
+        {
+            if (phase!=RoguePhase.Title || !titleReady) return false;
+            titleFocus=false;
+            phase=RoguePhase.Opening;
+            phaseAt=now;
+            openingReady=false;
+            return true;
+        }
 
         public void BeginOpening(float now)
         {
@@ -68,41 +106,98 @@ namespace BlackGate
     {
         readonly Transform panel;
         readonly Material ink;
-        readonly Texture2D capture;
+        readonly Texture2D capture,title;
         static readonly int Frame=Shader.PropertyToID("_CourtFrame");
+        static readonly int Plaque=Shader.PropertyToID("_StartPlaque");
         float revealedAt=-1;
+        public bool Visible => panel.gameObject.activeSelf;
         public RogueOpeningPanel(Kit kit,Transform frame)
         {
             ink=kit.Own(new Material(kit.Shader("BlackGate/CourtStandby")));
             panel=kit.Panel(frame,"Lantern Court loading frame",Vector3.zero,Quaternion.identity,
-                Vector2.one,ink,Realm.ScreenLayer,Realm.ScreenLight);
+                Vector2.one,ink,GlassComposite.Layer,Realm.ScreenLight);
             capture=Resources.Load<Texture2D>(RogueOpening.CourtCapture);
-            if (capture) ink.mainTexture=capture;
+            title=Resources.Load<Texture2D>(RogueOpening.TitleCapture);
+            Rect plaque=RogueOpening.StartPlaque;
+            ink.SetVector(Plaque,new Vector4(plaque.xMin,plaque.yMin,plaque.xMax,plaque.yMax));
         }
 
         public void Apply(GateWire w,bool opening,bool standby)
         {
+            bool atTitle=w.rogue?.phase==RoguePhase.Title;
+            bool useTitle=standby || w.rogue?.titleStarted==true;
+            var texture=useTitle?title:capture;
             if (opening) revealedAt=w.rogue.openingReady ? w.rogue.phaseAt : -1;
-            else if (!w.Is(Cue.RogueRun)) revealedAt=-1;
+            else if (atTitle || !w.Is(Cue.RogueRun)) revealedAt=-1;
             // Skip unlocks the draft immediately. Finish any short pending
             // visual blend without keeping input or the game clock waiting.
             float age=revealedAt<0 ? 0 : Mathf.Max(0,w.cueTime-revealedAt);
             bool blending=revealedAt>=0 && age<RogueOpening.CourtFade;
-            bool visible=capture && (standby || (opening && revealedAt<0) || blending);
+            bool visible=texture && (atTitle || standby || (opening && revealedAt<0) || blending);
             if (panel.gameObject.activeSelf!=visible) panel.gameObject.SetActive(visible);
             if (!visible) return;
             const float depth=.002f;
             float eyeDistance=Mathf.Max(.045f,-w.eye.z);
             float overscan=1+depth/eyeDistance;
             panel.localPosition=new Vector3(w.eye.x*(1-overscan),w.eye.y*(1-overscan),depth);
-            panel.localScale=new Vector3(w.size.x*overscan*1.004f,w.size.y*overscan*1.004f,1);
+            panel.localScale=new Vector3(w.size.x*overscan,w.size.y*overscan,1);
             float displayAspect=w.size.x/Mathf.Max(.01f,w.size.y);
-            float ratio=displayAspect*capture.height/capture.width;
-            ink.SetVector(Frame,new Vector4(Mathf.Min(1,ratio),Mathf.Min(1,1/ratio),
-                1-Mathf.SmoothStep(0,1,age/RogueOpening.CourtFade),0));
+            float ratio=displayAspect*texture.height/texture.width;
+            Vector2 uv=useTitle?RogueOpening.TitleUVScale(displayAspect):new Vector2(Mathf.Min(1,ratio),Mathf.Min(1,1/ratio));
+            ink.mainTexture=texture;
+            float focus=atTitle && !w.paused && w.rogue.titleFocus ? 1f : 0f;
+            ink.SetVector(Frame,new Vector4(uv.x,uv.y,1-Mathf.SmoothStep(0,1,age/RogueOpening.CourtFade),focus));
         }
 
         public void Dispose() { if(panel) Object.Destroy(panel.gameObject); }
+    }
+
+    public partial class BlackGateGame
+    {
+        Camera courtOverlay;
+
+        void ReleaseCourtOverlay()
+        {
+            if(!courtOverlay) return;
+            if(pcCam)
+            {
+                pcCam.GetUniversalAdditionalCameraData().cameraStack.Remove(courtOverlay);
+                pcCam.cullingMask|=1<<GlassComposite.Layer;
+            }
+            Destroy(courtOverlay.gameObject);
+        }
+
+        void CompositeCourtCapture()
+        {
+            bool show=stage.DrawingCourtCapture;
+            if(show && !courtOverlay)
+            {
+                // The texture contains the PC camera's final color. Composite it
+                // after that camera's tonemap, including when it targets the
+                // monitor inside the desktop room preview. No headset camera
+                // participates. The calibration UI draws above the cover.
+                var go=new GameObject("Court capture after PC grading");
+                go.transform.SetParent(pcCam.transform,false);
+                courtOverlay=go.AddComponent<Camera>();
+                courtOverlay.cullingMask=1<<GlassComposite.Layer;
+                courtOverlay.useOcclusionCulling=false;
+                var data=courtOverlay.GetUniversalAdditionalCameraData();
+                data.renderType=CameraRenderType.Overlay;
+                data.renderPostProcessing=false;
+                data.renderShadows=false;
+                data.allowXRRendering=false;
+                pcCam.GetUniversalAdditionalCameraData().cameraStack.Add(courtOverlay);
+            }
+            if(!courtOverlay) return;
+            courtOverlay.enabled=show;
+            if(!show) return;
+            // PlaceCameras restores the usual base mask each frame.
+            pcCam.cullingMask&=~(1<<GlassComposite.Layer);
+            courtOverlay.nearClipPlane=pcCam.nearClipPlane;
+            courtOverlay.farClipPlane=pcCam.farClipPlane;
+            courtOverlay.aspect=pcCam.aspect;
+            courtOverlay.projectionMatrix=pcCam.projectionMatrix;
+        }
     }
 
     sealed partial class SpellRibbons

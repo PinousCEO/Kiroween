@@ -4,6 +4,10 @@
 
 원본은 `Art/src/`, 가공 스크립트는 `Tools/bl_build.py`(Blender 4.2 헤드리스), Unity 쪽 결과물은 `BlackGate/Assets/BlackGate/Art/` 입니다.
 
+## 유령의 집 시작 화면
+
+플레이어가 고른 05번 초롱 그림을 모니터 타이틀로 사용합니다. 방 안 유령 네 마리는 게임의 기존 유령 메시와 표정 셰이더를 공유하며 색과 비행 동작을 달리합니다. [타이틀 원화](BlackGate/Assets/BlackGate/Resources/RogueOpening/GhostHouseTitle.png) · [유령의 동작](BlackGate/Assets/BlackGate/World/GhostHouseVisitors.cs)
+
 ## 1. 캐릭터
 
 ### 면접실 남자

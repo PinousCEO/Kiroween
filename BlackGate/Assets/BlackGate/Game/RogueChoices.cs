@@ -115,13 +115,21 @@ namespace BlackGate
             bool draft = run.phase == RoguePhase.Draft;
             bool ended = run.phase == RoguePhase.Lost || run.phase == RoguePhase.Won;
             bool opening=run.phase==RoguePhase.Opening;
-            bool battle = !draft && !ended && !opening;
+            bool title=run.phase==RoguePhase.Title;
+            bool battle = run.phase==RoguePhase.Wave || run.phase==RoguePhase.Boss;
             bool flatDraft = draft && !game.Live && !game.RoomView;
             Show(draftSheet, flatDraft);
             Show(battleStrip, battle);
             Show(battleFooter, battle);
             Show(endSheet, ended);
-            Show(openingHint,opening && !game.Paused && !game.TrackingLost);
+            Show(openingHint,(opening || title) && !game.Paused && !game.TrackingLost);
+            if (title)
+            {
+                openingHint.text=!run.titleReady ? "Preparing the courtyard" : game.Live
+                    ? "Point at START RUN and pinch or press the trigger"
+                    : "Click START RUN or press Space";
+                return;
+            }
             if (opening)
             {
                 openingHint.text=run.openingReady

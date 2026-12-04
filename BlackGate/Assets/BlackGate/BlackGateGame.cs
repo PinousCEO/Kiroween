@@ -252,6 +252,7 @@ namespace BlackGate
 
         void OnDestroy()
         {
+            ReleaseCourtOverlay();
             RenderPipelineManager.beginCameraRendering -= BeforeCamera;
             link?.Dispose(); survey?.Dispose(); stage?.Dispose(); ui?.Dispose(); glassPane?.Dispose(); sound?.Dispose();
             if (rehearsalKeyboard != null && rehearsalKeyboard.added) InputSystem.RemoveDevice(rehearsalKeyboard);
@@ -310,6 +311,7 @@ namespace BlackGate
             link?.Tick(null, wire);
             stage.preview?.Show(roomView, monitorPicture);
             stage.Apply(wire, Frozen ? 0 : dt);
+            CompositeCourtCapture();
             sound?.Tick(wire, s, dt, volume, !live);
             TickGrade(dt);
             ui.Refresh(dt);

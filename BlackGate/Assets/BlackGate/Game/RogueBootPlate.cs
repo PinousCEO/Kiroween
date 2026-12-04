@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace BlackGate
 {
-    // The first PC frame is a capture of the same court that the arena camera will render.
+    // Show the selected lantern title as soon as the first PC frame is available.
     // The headset shows passthrough until a surveyed surface is available.
     public sealed class RogueBootPlate : MonoBehaviour
     {
@@ -28,7 +28,7 @@ namespace BlackGate
 
         IEnumerator PaintThenInitialize(Action initialize)
         {
-            var request = Resources.LoadAsync<Texture2D>(RogueOpening.CourtCapture);
+            var request = Resources.LoadAsync<Texture2D>(RogueOpening.TitleCapture);
             yield return request;
             court = request.asset as Texture2D;
             // Allow the plate to reach a rendered frame before synchronous scene construction.
@@ -44,8 +44,13 @@ namespace BlackGate
             if (Event.current.type != EventType.Repaint) return;
             var frame = new Rect(0, 0, Screen.width, Screen.height);
             GUI.depth = -1000;
-            GUI.color = court ? Color.white : new Color(.052f, .053f, .09f);
-            GUI.DrawTexture(frame, court ? court : Texture2D.whiteTexture, ScaleMode.ScaleAndCrop);
+            GUI.color = new Color(.052f, .053f, .09f);
+            GUI.DrawTexture(frame, Texture2D.whiteTexture);
+            if (court)
+            {
+                GUI.color=Color.white;
+                GUI.DrawTexture(frame,court,ScaleMode.ScaleToFit);
+            }
             float h = Mathf.Clamp(Screen.height * .057f, 34f, 80f);
             GUI.color = new Color(.055f, .046f, .09f, .90f);
             GUI.DrawTexture(new Rect(0, Screen.height-h, Screen.width, h), Texture2D.whiteTexture);
@@ -53,7 +58,7 @@ namespace BlackGate
             caption.fontSize = Mathf.RoundToInt(h * .38f);
             caption.normal.textColor = new Color(.99f, .90f, .72f);
             GUI.color = Color.white;
-            GUI.Label(new Rect(0, Screen.height-h, Screen.width, h), "Preparing Lantern Court", caption);
+            GUI.Label(new Rect(0, Screen.height-h, Screen.width, h), "Preparing the courtyard", caption);
         }
     }
 }
