@@ -6,6 +6,7 @@
 - Unity 프로젝트: `BlackGate/`, 게임 코드: `BlackGate/Assets/BlackGate/`
 - 로그라이크의 이전 Windows 검수 캡처는 `QA/RogueRun/`에 있습니다. [첫 카드 선택](QA/RogueRun/draft-1.jpg) · [보스전 승리](QA/RogueRun/victory.jpg)
 - [전투 안뜰 영상](Art/References/GhostHouse-05/courtyard-wave.mp4) · [전투 화면 한 장](Art/References/GhostHouse-05/courtyard-wave.jpg). 모니터 안 유령집의 둥근 창에 불이 켜지고, 호박 가판대와 유리 온실 사이로 첫 적들이 다가옵니다. 게임의 3D 메시와 셰이더를 소프트웨어로 렌더링한 미리보기입니다.
+- [Windows 빌드에서 찍은 첫 카드 선택과 주문](QA/LanternGarden/windows-first-cast.mp4)은 모의 손으로 플레이할 때의 화면입니다. [실행 파일의 모니터 카메라 캡처](QA/LanternGarden/windows-monitor.jpg)에서 안뜰만 볼 수도 있습니다.
 - [움직이는 초롱 타이틀 · 모니터 영상](Art/References/GhostHouse-05/title-motion.mp4)은 게임의 타이틀 셰이더로 렌더링했습니다. 초롱이 고리에 매달려 흔들리고, 유령이 떠오르면 글자와 명판이 차례로 드러납니다.
 - [플레이어 눈높이에서 본 네 유령 · 8초 영상](Art/References/GhostHouse-05/room-view.mp4)은 게임의 유령 메시와 좌표를 사용한 시뮬레이션입니다. 실제 방이 보일 영역은 회색으로 표시했습니다.
 - [유령의 집 시작 화면과 방 안 동선 · 9초 영상](Art/References/GhostHouse-05/title-visitors.mp4)에서 왼쪽은 모니터, 오른쪽은 실제 게임 좌표를 위에서 본 모습입니다. [선택한 05번 타이틀](Art/References/GhostHouse-05/title-source.png)
@@ -15,7 +16,7 @@
 
 ## 1. 바로 실행
 
-**현재 패키지와 소스 버전** — `Builds/Windows/BlackGate.exe`와 `Builds/Quest/BlackGate.apk`는 Soul Bombs 추가 전 빌드입니다. 새 오프닝과 주문은 소스에 반영했으며, Windows·Quest 패키지를 새로 빌드해 검수해야 합니다. 기존 캡처와 통과 기록은 해당 촬영 당시 버전의 결과입니다.
+**현재 패키지** — Windows 빌드에는 움직이는 05번 초롱 타이틀, 새 유령집 안뜰과 현재 주문 덱이 들어 있습니다. 헤드셋 없이 바로 보려면 프로젝트 루트에서 `.\플레이.cmd pc`를 실행합니다. `Builds/Quest/BlackGate.apk`는 이전 패키지입니다. 같은 소스로 Quest 앱을 빌드하고 보정된 모니터와 실제 방에서 양쪽 화면을 함께 확인하는 단계가 남아 있습니다.
 
 | 환경 | 시작 방법 | 첫 조작 |
 |---|---|---|
