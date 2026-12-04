@@ -1,0 +1,6 @@
+<linker>
+  <assembly fullname="Assembly-CSharp">
+    <type fullname="BlackGate.GateLink/Payload" preserve="all"/>
+    <type fullname="LivingPartner.Shared.Envelope" preserve="all"/>
+  </assembly>
+</linker>

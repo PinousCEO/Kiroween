@@ -1,0 +1,80 @@
+{
+ "materials": {
+  "large_iron_gate": {
+   "blend": "HASHED",
+   "base": "large_iron_gate_diff_2k.jpg",
+   "normal": "large_iron_gate_nor_gl_2k.jpg",
+   "rough": "large_iron_gate_arm_2k.jpg"
+  }
+ },
+ "parts": [
+  {
+   "name": "large_iron_gate",
+   "min": [
+    -1.475,
+    -0.0358,
+    2.179
+   ],
+   "max": [
+    1.475,
+    0.0358,
+    2.2114
+   ],
+   "tris": 576,
+   "materials": [
+    "large_iron_gate"
+   ]
+  },
+  {
+   "name": "large_iron_gate_bolt",
+   "min": [
+    -0.0651,
+    -0.0361,
+    0.9212
+   ],
+   "max": [
+    0.1747,
+    -0.0234,
+    1.0337
+   ],
+   "tris": 408,
+   "materials": [
+    "large_iron_gate"
+   ]
+  },
+  {
+   "name": "large_iron_gate_left_door",
+   "min": [
+    -1.4336,
+    -0.037,
+    -0.0079
+   ],
+   "max": [
+    -0.0015,
+    0.0239,
+    2.9208
+   ],
+   "tris": 18164,
+   "materials": [
+    "large_iron_gate"
+   ]
+  },
+  {
+   "name": "large_iron_gate_right_door",
+   "min": [
+    -0.0363,
+    -0.0615,
+    -0.0079
+   ],
+   "max": [
+    1.4336,
+    0.0239,
+    2.9208
+   ],
+   "tris": 18992,
+   "materials": [
+    "large_iron_gate"
+   ]
+  }
+ ]
+}

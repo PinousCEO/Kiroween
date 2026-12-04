@@ -1,0 +1,19 @@
+{
+ "maps": {
+  "base": "Watcher_base.png",
+  "normal": "Watcher_normal.png",
+  "rough": "Watcher_rough.png"
+ },
+ "min": [
+  -0.5404,
+  -0.1462,
+  -0.0
+ ],
+ "max": [
+  0.5406,
+  0.1956,
+  1.804
+ ],
+ "tris": 417544,
+ "mobileTris": 114999
+}

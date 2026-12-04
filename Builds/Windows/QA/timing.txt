@@ -1,0 +1,3 @@
+PC simulated walkthrough, including capture stalls, frame cap 60
+NVIDIA GeForce RTX 5060 / 1280x720
+Frames 2026, mean 18.18 ms, p95 18.21 ms

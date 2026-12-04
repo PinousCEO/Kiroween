@@ -1,0 +1,154 @@
+{
+ "materials": {
+  "modular_industrial_pipes_01_group01": {
+   "blend": "HASHED",
+   "base": "modular_industrial_pipes_01_group01_diff_2k.jpg",
+   "normal": "modular_industrial_pipes_01_group01_nor_gl_2k.jpg",
+   "rough": "modular_industrial_pipes_01_group01_arm_2k.jpg"
+  },
+  "modular_industrial_pipes_01_group02": {
+   "blend": "HASHED",
+   "base": "modular_industrial_pipes_01_group02_diff_2k.jpg",
+   "normal": "modular_industrial_pipes_01_group02_nor_gl_2k.jpg",
+   "rough": "modular_industrial_pipes_01_group02_arm_2k.jpg"
+  }
+ },
+ "parts": [
+  {
+   "name": "modular_industrial_pipes_01_pipe01",
+   "min": [
+    0.2964,
+    -0.0782,
+    -0.9545
+   ],
+   "max": [
+    0.5036,
+    0.1282,
+    -0.0955
+   ],
+   "tris": 600,
+   "materials": [
+    "modular_industrial_pipes_01_group01"
+   ]
+  },
+  {
+   "name": "modular_industrial_pipes_01_pipe02",
+   "min": [
+    -0.7036,
+    -0.0782,
+    -1.0023
+   ],
+   "max": [
+    -0.4964,
+    0.1282,
+    0.9523
+   ],
+   "tris": 648,
+   "materials": [
+    "modular_industrial_pipes_01_group01"
+   ]
+  },
+  {
+   "name": "modular_industrial_pipes_01_pipe03",
+   "min": [
+    -0.5074,
+    -0.0785,
+    -0.9953
+   ],
+   "max": [
+    0.0912,
+    0.1279,
+    0.3191
+   ],
+   "tris": 984,
+   "materials": [
+    "modular_industrial_pipes_01_group01"
+   ]
+  },
+  {
+   "name": "modular_industrial_pipes_01_pipe04",
+   "min": [
+    -0.3967,
+    -0.0782,
+    0.4846
+   ],
+   "max": [
+    0.0274,
+    0.1282,
+    0.9292
+   ],
+   "tris": 840,
+   "materials": [
+    "modular_industrial_pipes_01_group01"
+   ]
+  },
+  {
+   "name": "modular_industrial_pipes_01_pipe05",
+   "min": [
+    0.1012,
+    -0.0782,
+    0.4586
+   ],
+   "max": [
+    0.6992,
+    0.1282,
+    0.8914
+   ],
+   "tris": 984,
+   "materials": [
+    "modular_industrial_pipes_01_group02"
+   ]
+  },
+  {
+   "name": "modular_industrial_pipes_01_pipe06",
+   "min": [
+    0.2964,
+    -0.0782,
+    -0.0039
+   ],
+   "max": [
+    0.6052,
+    0.1282,
+    0.3537
+   ],
+   "tris": 1088,
+   "materials": [
+    "modular_industrial_pipes_01_group02"
+   ]
+  },
+  {
+   "name": "modular_industrial_pipes_01_pipe07",
+   "min": [
+    -0.1784,
+    -0.0782,
+    -0.1309
+   ],
+   "max": [
+    0.1784,
+    0.1282,
+    0.2802
+   ],
+   "tris": 1408,
+   "materials": [
+    "modular_industrial_pipes_01_group02"
+   ]
+  },
+  {
+   "name": "modular_industrial_pipes_01_pipe08",
+   "min": [
+    -0.4036,
+    -0.1794,
+    -0.9137
+   ],
+   "max": [
+    -0.1373,
+    0.1282,
+    -0.5349
+   ],
+   "tris": 5788,
+   "materials": [
+    "modular_industrial_pipes_01_group02"
+   ]
+  }
+ ]
+}

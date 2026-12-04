@@ -1,0 +1,6 @@
+Bone King skeletal geometry
+BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.
+Dataset: https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html
+Terms: https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html
+License: https://creativecommons.org/licenses/by/4.0/
+Black Gate adapted the cranium, mandible, thorax, hands and arm bones for the character. Modifications include mesh reduction, joint alignment, bone coloring, baked occlusion, and added teeth. The game uses its own costume, animation and shaders.

@@ -1,0 +1,29 @@
+{
+ "materials": {
+  "television_02": {
+   "blend": "HASHED",
+   "base": "television_02_diff_2k.jpg",
+   "normal": "television_02_nor_gl_2k.jpg",
+   "rough": "television_02_arm_2k.jpg"
+  }
+ },
+ "parts": [
+  {
+   "name": "television_02",
+   "min": [
+    -0.2017,
+    -0.1219,
+    0.0
+   ],
+   "max": [
+    0.198,
+    0.2283,
+    0.4114
+   ],
+   "tris": 2310,
+   "materials": [
+    "television_02"
+   ]
+  }
+ ]
+}

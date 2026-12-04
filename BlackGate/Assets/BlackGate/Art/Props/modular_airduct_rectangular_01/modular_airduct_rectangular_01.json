@@ -1,0 +1,331 @@
+{
+ "materials": {
+  "modular_airduct_rectangular_01_parts01": {
+   "blend": "HASHED",
+   "base": "modular_airduct_rectangular_01_parts01_diff_2k.jpg",
+   "normal": "modular_airduct_rectangular_01_parts01_nor_gl_2k.jpg",
+   "rough": "modular_airduct_rectangular_01_parts01_arm_2k.jpg"
+  },
+  "modular_airduct_rectangular_01_parts02": {
+   "blend": "HASHED",
+   "base": "modular_airduct_rectangular_01_parts02_diff_2k.jpg",
+   "normal": "modular_airduct_rectangular_01_parts02_nor_gl_2k.jpg",
+   "rough": "modular_airduct_rectangular_01_parts02_arm_2k.jpg"
+  }
+ },
+ "parts": [
+  {
+   "name": "modular_airduct_rectangular_01_bend_01",
+   "min": [
+    0.6676,
+    -1.0817,
+    -0.2564
+   ],
+   "max": [
+    1.331,
+    -0.4503,
+    0.375
+   ],
+   "tris": 3392,
+   "materials": [
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_bend_02",
+   "min": [
+    3.4993,
+    0.2179,
+    -0.2563
+   ],
+   "max": [
+    4.3311,
+    1.0497,
+    0.2563
+   ],
+   "tris": 3392,
+   "materials": [
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_brace_01",
+   "min": [
+    -1.3455,
+    -0.972,
+    -0.0107
+   ],
+   "max": [
+    -0.6558,
+    -0.9333,
+    0.0346
+   ],
+   "tris": 92,
+   "materials": [
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_brace_wire_01",
+   "min": [
+    -1.3297,
+    -0.9554,
+    -0.5489
+   ],
+   "max": [
+    -0.6717,
+    -0.9452,
+    0.5498
+   ],
+   "tris": 96,
+   "materials": [
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_connector_01",
+   "min": [
+    -3.3324,
+    -1.0467,
+    -0.2563
+   ],
+   "max": [
+    -2.669,
+    -0.9503,
+    0.2563
+   ],
+   "tris": 1808,
+   "materials": [
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_corner_01",
+   "min": [
+    -0.3324,
+    -1.0816,
+    -0.2563
+   ],
+   "max": [
+    0.331,
+    -0.4503,
+    0.375
+   ],
+   "tris": 3200,
+   "materials": [
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_corner_02",
+   "min": [
+    0.4993,
+    0.2179,
+    -0.2563
+   ],
+   "max": [
+    1.331,
+    1.0497,
+    0.2563
+   ],
+   "tris": 3200,
+   "materials": [
+    "modular_airduct_rectangular_01_parts02",
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_double_01",
+   "min": [
+    -2.3324,
+    -0.1503,
+    -0.2563
+   ],
+   "max": [
+    -1.669,
+    1.0497,
+    0.2563
+   ],
+   "tris": 3152,
+   "materials": [
+    "modular_airduct_rectangular_01_parts02",
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_fastener_01.025",
+   "min": [
+    -3.3324,
+    -1.4763,
+    -0.2563
+   ],
+   "max": [
+    -2.669,
+    -1.4244,
+    0.2563
+   ],
+   "tris": 3072,
+   "materials": [
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_half_01",
+   "min": [
+    -3.3324,
+    0.6497,
+    -0.2563
+   ],
+   "max": [
+    -2.669,
+    1.0497,
+    0.2563
+   ],
+   "tris": 3128,
+   "materials": [
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_single_01",
+   "min": [
+    -3.3324,
+    -0.5503,
+    -0.2563
+   ],
+   "max": [
+    -2.669,
+    0.0497,
+    0.2563
+   ],
+   "tris": 3128,
+   "materials": [
+    "modular_airduct_rectangular_01_parts02",
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_splitter_01",
+   "min": [
+    -0.4007,
+    0.2497,
+    -0.2563
+   ],
+   "max": [
+    0.3993,
+    1.0497,
+    0.2563
+   ],
+   "tris": 6308,
+   "materials": [
+    "modular_airduct_rectangular_01_parts02",
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_transition_double_01",
+   "min": [
+    1.6676,
+    -0.1503,
+    -0.7063
+   ],
+   "max": [
+    2.331,
+    1.0497,
+    0.2563
+   ],
+   "tris": 3272,
+   "materials": [
+    "modular_airduct_rectangular_01_parts02",
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_transition_double_02",
+   "min": [
+    2.6676,
+    -0.1503,
+    -0.7063
+   ],
+   "max": [
+    3.331,
+    1.0497,
+    0.2563
+   ],
+   "tris": 3512,
+   "materials": [
+    "modular_airduct_rectangular_01_parts02",
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_tripple_01",
+   "min": [
+    -1.3324,
+    -0.7503,
+    -0.2563
+   ],
+   "max": [
+    -0.669,
+    1.0497,
+    0.2563
+   ],
+   "tris": 3176,
+   "materials": [
+    "modular_airduct_rectangular_01_parts02",
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_vent_01",
+   "min": [
+    -2.2767,
+    -1.537,
+    -0.21
+   ],
+   "max": [
+    -1.7246,
+    -1.4767,
+    0.21
+   ],
+   "tris": 390,
+   "materials": [
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_vent_02",
+   "min": [
+    -2.2767,
+    -1.0069,
+    -0.21
+   ],
+   "max": [
+    -1.7246,
+    -0.9502,
+    0.21
+   ],
+   "tris": 538,
+   "materials": [
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  },
+  {
+   "name": "modular_airduct_rectangular_01_vent_closed_01",
+   "min": [
+    -2.2767,
+    -0.5429,
+    -0.21
+   ],
+   "max": [
+    -1.7246,
+    -0.4771,
+    0.21
+   ],
+   "tris": 234,
+   "materials": [
+    "modular_airduct_rectangular_01_parts01"
+   ]
+  }
+ ]
+}

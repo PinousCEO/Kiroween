@@ -1,0 +1,29 @@
+{
+ "materials": {
+  "metal_stool_03": {
+   "blend": "HASHED",
+   "base": "metal_stool_03_diff_2k.jpg",
+   "normal": "metal_stool_03_nor_gl_2k.jpg",
+   "rough": "metal_stool_03_arm_2k.jpg"
+  }
+ },
+ "parts": [
+  {
+   "name": "metal_stool_03",
+   "min": [
+    -0.2303,
+    -0.2327,
+    0.0013
+   ],
+   "max": [
+    0.2303,
+    0.238,
+    1.0244
+   ],
+   "tris": 6576,
+   "materials": [
+    "metal_stool_03"
+   ]
+  }
+ ]
+}

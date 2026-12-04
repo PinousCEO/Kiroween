@@ -1,0 +1,1 @@
+Maximum pupil angle from fixation at three observer positions 0.02 degrees; skinned finger joints per LOD 30; seated wrist centres above arm pads L 0.035 m, R 0.034 m; maximum PC/mobile joint separation 0.00000 m; bezel wrist target error 0.0000 m; largest crawler joint step at 120 Hz 0.0818 m.

@@ -1,0 +1,36 @@
+{
+ "materials": {
+  "security_camera_01": {
+   "blend": "HASHED",
+   "base": "security_camera_01_diff_2k.jpg",
+   "normal": "security_camera_01_nor_gl_2k.jpg",
+   "rough": "security_camera_01_arm_2k.jpg"
+  },
+  "security_camera_01_glass": {
+   "blend": "BLEND",
+   "base": "security_camera_01_diff_2k.jpg",
+   "normal": "security_camera_01_nor_gl_2k.jpg",
+   "rough": "security_camera_01_arm_2k.jpg"
+  }
+ },
+ "parts": [
+  {
+   "name": "security_camera_01",
+   "min": [
+    -0.0847,
+    -0.2502,
+    -0.0248
+   ],
+   "max": [
+    0.0848,
+    0.3035,
+    0.2612
+   ],
+   "tris": 13571,
+   "materials": [
+    "security_camera_01",
+    "security_camera_01_glass"
+   ]
+  }
+ ]
+}

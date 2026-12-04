@@ -1,0 +1,195 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c0040de1943451340be3a07f61dc22b8, type: 3}
+  m_Name: CatalogPC
+  m_EditorClassIdentifier: Assembly-CSharp::BlackGate.GateCatalog
+  entries:
+  - key: mat/plaster
+    asset: {fileID: 2100000, guid: c813dc61c52e161458222d49803279cb, type: 2}
+  - key: mat/concrete
+    asset: {fileID: 2100000, guid: 0c40131d999912c49a0b5254199e189a, type: 2}
+  - key: mat/concrete_wall
+    asset: {fileID: 2100000, guid: b47e98251932cc24791cb46df7ae2889, type: 2}
+  - key: mat/floor_concrete
+    asset: {fileID: 2100000, guid: d93b2f74cba19974aa67fdd9996bcba7, type: 2}
+  - key: mat/tiles_wall
+    asset: {fileID: 2100000, guid: 3ebe841fba3f26d4da16d6df5a49cd76, type: 2}
+  - key: mat/tiles_floor
+    asset: {fileID: 2100000, guid: 4565eb88ccf440c4896f571a6baa62d5, type: 2}
+  - key: mat/mossy
+    asset: {fileID: 2100000, guid: 3e4d21aeda1d76b49888dda256185215, type: 2}
+  - key: mat/metal_plate
+    asset: {fileID: 2100000, guid: 3041be69718bb9347b4d3cf99853b4b7, type: 2}
+  - key: mat/rust_paint
+    asset: {fileID: 2100000, guid: 5a6039edb01d0194c843cc83780e2603, type: 2}
+  - key: mat/rust
+    asset: {fileID: 2100000, guid: 35c6d0e38f28b53489de44e5313fef95, type: 2}
+  - key: mat/rock
+    asset: {fileID: 2100000, guid: 4d62e8f21d9e71e44a40df8de3b8043f, type: 2}
+  - key: mat/black
+    asset: {fileID: 2100000, guid: 4b6929e7808b55e4b9a1353787184967, type: 2}
+  - key: mat/bezel
+    asset: {fileID: 2100000, guid: 8c3c7eb94b3ec654fa364d00fbab14f3, type: 2}
+  - key: mat/lamp_warm
+    asset: {fileID: 2100000, guid: b7eb6680536f934428eb70c7ad6a7cc8, type: 2}
+  - key: mat/lamp_cold
+    asset: {fileID: 2100000, guid: 0c0ce6e4bbea5ac4f94bfbb05f4ac26f, type: 2}
+  - key: mat/lamp_red
+    asset: {fileID: 2100000, guid: 55b262ed3b89074439514014df7c13d1, type: 2}
+  - key: mat/glyph
+    asset: {fileID: 2100000, guid: 3c6f192f12c50f64a9f24053baae9e0c, type: 2}
+  - key: propmat/caged_hanging_light
+    asset: {fileID: 2100000, guid: b067a08b6e0eafe4cb0d7e7a5f7e9b9d, type: 2}
+  - key: prop/caged_hanging_light
+    asset: {fileID: 919132149155446097, guid: 6c67eb8cc6bc38b4c9c6485c0c8b22a2, type: 3}
+  - key: propmat/hanging_industrial_lamp
+    asset: {fileID: 2100000, guid: 00b52d733b0402b4a93c7a708a17dcf8, type: 2}
+  - key: propmat/hanging_industrial_lamp_glass
+    asset: {fileID: 2100000, guid: a1aa005d78a7b5f4a94ec808a625d97e, type: 2}
+  - key: prop/hanging_industrial_lamp
+    asset: {fileID: 919132149155446097, guid: da9e66c76ff774047b854906cfe331f3, type: 3}
+  - key: propmat/industrial_caged_sconce
+    asset: {fileID: 2100000, guid: 64a477f0bda943648bea25acd45f1358, type: 2}
+  - key: prop/industrial_caged_sconce
+    asset: {fileID: 919132149155446097, guid: bf89accee07313b46b27968ee5d09041, type: 3}
+  - key: propmat/large_iron_gate
+    asset: {fileID: 2100000, guid: ec100a2ebbc26634fb99920e1167f37b, type: 2}
+  - key: prop/large_iron_gate
+    asset: {fileID: 919132149155446097, guid: 55534599256229744a59e50031ce57bf, type: 3}
+  - key: propmat/metal_office_desk
+    asset: {fileID: 2100000, guid: 1b9781606150e994690dea4fd776ba41, type: 2}
+  - key: prop/metal_office_desk
+    asset: {fileID: 919132149155446097, guid: ff54978e9a9e30e4885d81dc458f496e, type: 3}
+  - key: propmat/metal_stool_03
+    asset: {fileID: 2100000, guid: d5266c1bbd69c154a9173e0b05b63372, type: 2}
+  - key: prop/metal_stool_03
+    asset: {fileID: 919132149155446097, guid: 19c810d89a4b11e4b9e69e6b9b737e7e, type: 3}
+  - key: propmat/modular_airduct_rectangular_01_parts01
+    asset: {fileID: 2100000, guid: 9edbf2721ad706e4e887e53ad28c8bc3, type: 2}
+  - key: propmat/modular_airduct_rectangular_01_parts02
+    asset: {fileID: 2100000, guid: 039bb94c6b195af489cfc8f952312e2b, type: 2}
+  - key: prop/modular_airduct_rectangular_01
+    asset: {fileID: 919132149155446097, guid: 337af767baf12cc4dbe39d91d3b3ed1f, type: 3}
+  - key: propmat/modular_industrial_pipes_01_group01
+    asset: {fileID: 2100000, guid: 9095258c31beae949a13d84fa39b7c7a, type: 2}
+  - key: propmat/modular_industrial_pipes_01_group02
+    asset: {fileID: 2100000, guid: b479c88d7c68b3941b6962c6c3c10f46, type: 2}
+  - key: prop/modular_industrial_pipes_01
+    asset: {fileID: 919132149155446097, guid: 44ac9c93397012e499ef88683cb28114, type: 3}
+  - key: propmat/old_bed_frame
+    asset: {fileID: 2100000, guid: e94a3ef824edb1745bf428c6a7c6eedb, type: 2}
+  - key: prop/old_bed_frame
+    asset: {fileID: 919132149155446097, guid: 0eb61b1bd62afd249a67666cb5898638, type: 3}
+  - key: propmat/power_box_01
+    asset: {fileID: 2100000, guid: 044e9a7c6aa327c4d9210ae1a44b884c, type: 2}
+  - key: prop/power_box_01
+    asset: {fileID: 919132149155446097, guid: d40960b2ed08059429cfe81633f2a385, type: 3}
+  - key: propmat/security_camera_01
+    asset: {fileID: 2100000, guid: e26a66566c5fd194da4a1b431ba39f5c, type: 2}
+  - key: propmat/security_camera_01_glass
+    asset: {fileID: 2100000, guid: 0e4eb3b6d640056429460e2e450b48a1, type: 2}
+  - key: prop/security_camera_01
+    asset: {fileID: 919132149155446097, guid: 944687c61d3d038459f44c776fd986cb, type: 3}
+  - key: propmat/television_02
+    asset: {fileID: 2100000, guid: 7dcedd1a37f2b2e4887c2f0d7033c9df, type: 2}
+  - key: prop/television_02
+    asset: {fileID: 919132149155446097, guid: cac8f5307c8671043a40f88ce534b70c, type: 3}
+  - key: propmat/lambert1
+    asset: {fileID: 2100000, guid: 837b124fd3cdc844d8cd11e913563d9e, type: 2}
+  - key: prop/wheelchair_01
+    asset: {fileID: 919132149155446097, guid: 4ce0724e0ece42940a5ebbef60a1f27e, type: 3}
+  - key: propmat/worn_metal_rack
+    asset: {fileID: 2100000, guid: 70f341d562aec1a4baddfc2b3698ffb0, type: 2}
+  - key: prop/worn_metal_rack
+    asset: {fileID: 919132149155446097, guid: 3ba7f8180bdb3b14284d494a245154cf, type: 3}
+  - key: submat/Watcher
+    asset: {fileID: 2100000, guid: 2003f3e2075bdc24ba179ee1ff4b42b9, type: 2}
+  - key: submat/WatcherHead
+    asset: {fileID: 2100000, guid: 0e53d66447370b5459a69051755e3b28, type: 2}
+  - key: submat/WatcherEyes
+    asset: {fileID: 2100000, guid: e41396b9e47388c4d876f1235ef15151, type: 2}
+  - key: submat/Imitator
+    asset: {fileID: 2100000, guid: 5b94dffb99c97f7498612016c9ae6376, type: 2}
+  - key: submat/Unlit
+    asset: {fileID: 2100000, guid: 2dd806104943e2c499b4cda0745aa307, type: 2}
+  - key: mat/mark_paint
+    asset: {fileID: 2100000, guid: 367887bd1db82ef4084184b8db354431, type: 2}
+  - key: mat/iron
+    asset: {fileID: 2100000, guid: 96e26676e2615fe40aca23e60da645e4, type: 2}
+  - key: submat/Crawler
+    asset: {fileID: 2100000, guid: bf73dc685e08b794cb0ecf66ecea912c, type: 2}
+  - key: submat/Gargoyle
+    asset: {fileID: 2100000, guid: 12f1cd194760a724b975dc4af95a5387, type: 2}
+  - key: subject/Watcher
+    asset: {fileID: 919132149155446097, guid: 267fdbbc18c15374bb0fc496af80ef13, type: 3}
+  - key: subject/Crawler
+    asset: {fileID: 919132149155446097, guid: bf4d6d6c482373c4f924fb3f960cb5f2, type: 3}
+  - key: subject/Gargoyle
+    asset: {fileID: 919132149155446097, guid: b63674f7079333e4eab83d8d9f3a4b7c, type: 3}
+  - key: subject/Imitator
+    asset: {fileID: 919132149155446097, guid: 36906126e8693854faf6dce38f7a1ed5, type: 3}
+  - key: subject/Unlit
+    asset: {fileID: 919132149155446097, guid: 87f52cbc0aa565e4eb48318657c5ca12, type: 3}
+  - key: shader/BlackGate/Apparition
+    asset: {fileID: 4800000, guid: 1381de826899adc4b974194bdaddd87b, type: 3}
+  - key: shader/BlackGate/CourtSurface
+    asset: {fileID: 4800000, guid: 16293b0ef90541988a692f878673a8e9, type: 3}
+  - key: shader/BlackGate/Glass
+    asset: {fileID: 4800000, guid: 017492021ca6b6848910a6374d80caf2, type: 3}
+  - key: shader/BlackGate/Glow
+    asset: {fileID: 4800000, guid: 9ced6bb84d15d2947a4b91fc2b920432, type: 3}
+  - key: shader/BlackGate/LanternSky
+    asset: {fileID: 4800000, guid: 088078aafd8d3f6418326d3b7564b6cc, type: 3}
+  - key: shader/BlackGate/MoonFair
+    asset: {fileID: 4800000, guid: 9655150410fe418bba773eddce019fbd, type: 3}
+  - key: shader/BlackGate/Occluder
+    asset: {fileID: 4800000, guid: c5b3a2c68604d3d4a96e885cbd9ca808, type: 3}
+  - key: shader/BlackGate/PortalRim
+    asset: {fileID: 4800000, guid: d485284e5b86fdb40994e65a203c13d9, type: 3}
+  - key: shader/BlackGate/RoyalWarden
+    asset: {fileID: 4800000, guid: 8da3ea367a9e274458198dd4d5de19a2, type: 3}
+  - key: shader/BlackGate/Screen
+    asset: {fileID: 4800000, guid: bf62b0760075f8847a4a91b1e7185ae1, type: 3}
+  - key: shader/BlackGate/Shade
+    asset: {fileID: 4800000, guid: a6120c0791df2434a962b6127a567810, type: 3}
+  - key: shader/BlackGate/SpectralBone
+    asset: {fileID: 4800000, guid: 71a5b452380870947bf88fed901e7c5c, type: 3}
+  - key: shader/BlackGate/Surface
+    asset: {fileID: 4800000, guid: 93e686609a2a4624197c63bf78daa033, type: 3}
+  - key: shader/BlackGate/Veil
+    asset: {fileID: 4800000, guid: 4ca7aa27f97b5ca42bf21af76ff51af7, type: 3}
+  - key: shader/BlackGate/Vortex
+    asset: {fileID: 4800000, guid: bf30cdfeba9105041ba209b99fd8f301, type: 3}
+  - key: ui/gate.tss
+    asset: {fileID: -4733365628477956816, guid: 6d1f0d2596b2d6b4181b078d83148675, type: 3}
+  - key: ui/OFL-PlexMono.txt
+    asset: {fileID: 4900000, guid: 64ddf5fb1b0bb5e4ebbc89472dfb4d5b, type: 3}
+  - key: ui/OFL-PlexSans.txt
+    asset: {fileID: 4900000, guid: f47339ca4ecaf2a4ea6a988a7a0ce5ea, type: 3}
+  - key: ui/optical-iris.png
+    asset: {fileID: 2800000, guid: 2a50c61dbe869294e8ad672743ebab44, type: 3}
+  - key: ui/PlexMono-Medium.ttf
+    asset: {fileID: 12800000, guid: 809faebb07b055f468f0a47d240097e5, type: 3}
+  - key: ui/PlexMono-Regular.ttf
+    asset: {fileID: 12800000, guid: dd02e41f005a3df42a04776f047f9365, type: 3}
+  - key: ui/PlexMono-SemiBold.ttf
+    asset: {fileID: 12800000, guid: 42e90be11619f244c93dcde61f07ea27, type: 3}
+  - key: ui/PlexSans-Medium.ttf
+    asset: {fileID: 12800000, guid: 11982f9dc63744343870ec44f2c4733b, type: 3}
+  - key: ui/PlexSans-Regular.ttf
+    asset: {fileID: 12800000, guid: 9f6547235fab5ad4b9b88823f6c7c549, type: 3}
+  - key: ui/PlexSansCondensed-SemiBold.ttf
+    asset: {fileID: 12800000, guid: 3f35a697ed4ce5f4b9d73501b3adcccc, type: 3}
+  - key: ui/site.uss
+    asset: {fileID: 7433441132597879392, guid: ac8f93a1574e98f4c9ba55e1d415b3f7, type: 3}
+  - key: post
+    asset: {fileID: 11400000, guid: c0011c7119665354697337d08fe97a79, type: 2}

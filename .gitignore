@@ -1,0 +1,24 @@
+# Unity workstation state
+/BlackGate/[Ll]ibrary/
+/BlackGate/[Tt]emp/
+/BlackGate/[Ll]ogs/
+/BlackGate/[Oo]bj/
+/BlackGate/.utmp/
+/BlackGate/UserSettings/
+/BlackGate/.vs/
+*.csproj.user
+__pycache__/
+*.pyc
+Thumbs.db
+.DS_Store
+
+# Third-party tool installation and download cache
+/Art/blender-*-windows-*/
+/Art/dl/
+*.blend1
+
+# Local game saves, diagnostic logs and standalone player symbols
+/Builds/Windows/UserData/
+**/*_BurstDebugInformation_DoNotShip/
+/QA/*.log
+/QA/*.out

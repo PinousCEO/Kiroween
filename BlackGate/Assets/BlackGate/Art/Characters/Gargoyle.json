@@ -1,0 +1,19 @@
+{
+ "maps": {
+  "base": "Gargoyle_base.png",
+  "normal": "Gargoyle_normal.png",
+  "rough": "Gargoyle_rough.png"
+ },
+ "min": [
+  -0.9138,
+  -0.5792,
+  0.0001
+ ],
+ "max": [
+  0.9138,
+  0.5792,
+  1.3201
+ ],
+ "tris": 319999,
+ "mobileTris": 80000
+}

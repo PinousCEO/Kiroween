@@ -1,0 +1,1 @@
+﻿DIRECT KING LOOPBACK PASSED: actual live PC launch, socket peer sent tracked poses, received intact wait, fracture without damage, one swipe hit and a second swipe evaded. 139 packets, phases [(0, 1), (1, 2), (1, 3), (1, 4), (2, 2), (2, 3), (2, 4)]

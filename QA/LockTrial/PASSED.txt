@@ -1,0 +1,1 @@
+Windows player, simulated head. Cipher link and nodes by pointer, spoken-question substitute by keyboard and pointer, three seal choices, both look-away paths, retry button, tracking freeze, save roundtrip, core port and restart passed.

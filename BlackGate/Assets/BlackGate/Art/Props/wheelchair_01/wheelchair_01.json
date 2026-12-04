@@ -1,0 +1,29 @@
+{
+ "materials": {
+  "lambert1": {
+   "blend": "HASHED",
+   "base": "wheelchair_01_diff_2k.jpg",
+   "normal": "wheelchair_01_nor_gl_2k.jpg",
+   "rough": "wheelchair_01_arm_2k.jpg"
+  }
+ },
+ "parts": [
+  {
+   "name": "wheelchair_01",
+   "min": [
+    -0.4137,
+    -0.6052,
+    0.0058
+   ],
+   "max": [
+    0.4104,
+    0.4857,
+    1.1093
+   ],
+   "tris": 40252,
+   "materials": [
+    "lambert1"
+   ]
+  }
+ ]
+}

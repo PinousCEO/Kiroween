@@ -1,0 +1,46 @@
+{
+ "materials": {
+  "power_box_01": {
+   "blend": "HASHED",
+   "base": "power_box_01_diff_2k.jpg",
+   "normal": "power_box_01_nor_gl_2k.jpg",
+   "rough": "power_box_01_arm_2k.jpg"
+  }
+ },
+ "parts": [
+  {
+   "name": "power_box_01_box",
+   "min": [
+    -0.1705,
+    -0.047,
+    -0.2516
+   ],
+   "max": [
+    0.175,
+    0.0475,
+    0.2516
+   ],
+   "tris": 19856,
+   "materials": [
+    "power_box_01"
+   ]
+  },
+  {
+   "name": "power_box_01_door",
+   "min": [
+    -0.2876,
+    -0.3545,
+    -0.2455
+   ],
+   "max": [
+    -0.1597,
+    -0.0346,
+    0.2416
+   ],
+   "tris": 1416,
+   "materials": [
+    "power_box_01"
+   ]
+  }
+ ]
+}

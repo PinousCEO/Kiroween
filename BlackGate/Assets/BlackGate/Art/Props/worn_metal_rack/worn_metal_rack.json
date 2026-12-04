@@ -1,0 +1,29 @@
+{
+ "materials": {
+  "worn_metal_rack": {
+   "blend": "HASHED",
+   "base": "worn_metal_rack_diff_2k.jpg",
+   "normal": "worn_metal_rack_nor_gl_2k.jpg",
+   "rough": "worn_metal_rack_arm_2k.jpg"
+  }
+ },
+ "parts": [
+  {
+   "name": "worn_metal_rack",
+   "min": [
+    -0.46,
+    -0.3,
+    -0.0
+   ],
+   "max": [
+    0.4554,
+    0.3,
+    1.9
+   ],
+   "tris": 6372,
+   "materials": [
+    "worn_metal_rack"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "materials": {
+  "old_bed_frame": {
+   "blend": "HASHED",
+   "base": "old_bed_frame_diff_2k.jpg",
+   "normal": "old_bed_frame_nor_gl_2k.jpg",
+   "rough": "old_bed_frame_arm_2k.jpg"
+  }
+ },
+ "parts": [
+  {
+   "name": "old_bed_frame",
+   "min": [
+    -0.4476,
+    -1.0033,
+    0.0
+   ],
+   "max": [
+    0.4571,
+    0.9985,
+    1.2015
+   ],
+   "tris": 49990,
+   "materials": [
+    "old_bed_frame"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+ "maps": {
+  "base": "Imitator_base.png",
+  "normal": "Imitator_normal.png",
+  "rough": "Imitator_rough.png"
+ },
+ "min": [
+  -0.5751,
+  -0.1295,
+  -0.0
+ ],
+ "max": [
+  0.5749,
+  0.1663,
+  1.8
+ ],
+ "tris": 267568,
+ "mobileTris": 60000
+}

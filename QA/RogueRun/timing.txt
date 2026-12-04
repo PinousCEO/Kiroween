@@ -1,0 +1,2 @@
+NVIDIA GeForce RTX 5060 / Direct3D11 / 1600x900 / vSync 1
+Windows offscreen monitor + simulated room render at combat frames, synchronized one-pixel GPU readback. Excludes gameplay tick, display present, JPEG and disk I/O. 1238 frames; mean 6.00 ms, median 4.08 ms, p95 16.73 ms.

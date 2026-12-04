@@ -1,0 +1,1 @@
+Simulated hand casts, missed casts, full hunt, glass crossing, damage, dodge, victory, retry, tracking recovery, defeat and snapshot round trip passed.

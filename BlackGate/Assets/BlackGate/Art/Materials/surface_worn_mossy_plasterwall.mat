@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: surface_worn_mossy_plasterwall
+  m_Shader: {fileID: 4800000, guid: 93e686609a2a4624197c63bf78daa033, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _MASKMAP
+  - _NORMALMAP
+  - _WORLD_UV
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: ef712713f4c19fe4ab85d1d6f4e9dd39, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EmissionMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskMap:
+        m_Texture: {fileID: 2800000, guid: 2e297435d21d101459144f38c19ecb84, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NormalMap:
+        m_Texture: {fileID: 2800000, guid: 9a901b026c359884591787e6b993a245, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AOStrength: 1
+    - _Blood: 0
+    - _Cull: 2
+    - _Cutoff: 0.5
+    - _DetailTiling: 0.7
+    - _GateClip: 0
+    - _Grime: 0.5
+    - _Metallic: 1
+    - _NormalScale: 1
+    - _Pallor: 0
+    - _RoughnessScale: 1
+    - _Smoothness: 0.3
+    - _Stone: 0
+    - _Tiling: 2.8
+    - _Wet: 0
+    m_Colors:
+    - _BaseColor: {r: 0.66, g: 0.68, b: 0.64, a: 1}
+    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _EyeBallL: {r: -0.034, g: 0.15, b: 0.08, a: 0.0125}
+    - _EyeBallR: {r: 0.034, g: 0.15, b: 0.08, a: 0.0125}
+    - _EyeLook: {r: 0, g: -0.1, b: 0, a: 0.3}
+    - _EyeShape: {r: 0.0132, g: 0.0054, b: 0.003, a: 0.093}
+    - _GazeL: {r: 0, g: 0, b: 1, a: 0}
+    - _GazeR: {r: 0, g: 0, b: 1, a: 0}
+    - _GrimeColor: {r: 0.2, g: 0.24, b: 0.17, a: 1}
+    - _HeadRow0: {r: 1, g: 0, b: 0, a: 0}
+    - _HeadRow1: {r: 0, g: 1, b: 0, a: 0}
+    - _HeadRow2: {r: 0, g: 0, b: 1, a: 0}
+    - _LidColor: {r: 0.5, g: 0.39999998, b: 0.35999998, a: 1}
+    - _StoneTint: {r: 0.7, g: 0.72, b: 0.7, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

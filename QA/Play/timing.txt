@@ -1,0 +1,3 @@
+PC walkthrough with simulated head (includes screenshot stalls). vSync 1, cap 120
+NVIDIA GeForce RTX 5060 / 1600x900 / Direct3D11
+frames 6525, mean 23.51 ms, median 16.71 ms, p95 50.32 ms, p99 139.65 ms

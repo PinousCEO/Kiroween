@@ -1,0 +1,1 @@
+730 simulated frames, 30 Hz, five MR picks. 2049 bytes peak loopback.

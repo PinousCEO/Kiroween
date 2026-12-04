@@ -1,0 +1,1 @@
+A synthetic mouse click on ESTABLISH LINK started the handshake.

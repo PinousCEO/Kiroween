@@ -1,0 +1,19 @@
+{
+ "maps": {
+  "base": "Unlit_base.png",
+  "normal": "Unlit_normal.png",
+  "rough": "Unlit_rough.png"
+ },
+ "min": [
+  -0.5298,
+  -0.1515,
+  -0.0
+ ],
+ "max": [
+  0.5298,
+  0.1515,
+  1.8
+ ],
+ "tris": 252776,
+ "mobileTris": 80000
+}

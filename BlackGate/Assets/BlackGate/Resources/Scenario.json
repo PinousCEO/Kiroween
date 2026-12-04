@@ -1,0 +1,591 @@
+{
+  "title": "BLACK GATE",
+  "operator": "RELAY-09",
+  "unknown": "UNREGISTERED",
+  "system": "SYSTEM",
+  "player": "YOU",
+  "defaultMode": 0,
+  "cipherKey": [
+    2,
+    4,
+    1
+  ],
+  "strings": {
+    "mission.cipher": "Decrypt the entry cipher.",
+    "mission.verify": "Verify the nodes. Recover the observation records.",
+    "mission.reverse": "Reverse each route. Restore containment.",
+    "mission.done": "Containment restored.",
+    "cipher.kicker": "ENTRY CIPHER  //  3 RINGS",
+    "cipher.title": "Turn each ring until its mark sits in the notch",
+    "cipher.help": "Click a ring to turn it one step. Right-click turns it back.",
+    "cipher.link": "ESTABLISH LINK",
+    "cipher.mismatch": "Ring set rejected. A mark is off the notch.",
+    "cipher.accepted": "Ring set accepted. Handshake in progress.",
+    "graph.title": "Containment network",
+    "graph.enter": "ENTER NODE",
+    "graph.reverse": "OPEN REVERSE ROUTE",
+    "graph.fit": "FIT",
+    "graph.locked": "LOCKED",
+    "graph.local": "Your session. Everything you open routes back to this node.",
+    "graph.needPrevious": "Locked. Verify the preceding node first.",
+    "graph.needAll": "Locked. All three records must be verified first.",
+    "graph.inverted": "ROUTE INVERTED",
+    "status.unread": "UNREAD",
+    "status.observing": "OBSERVING",
+    "status.verified": "VERIFIED",
+    "status.sealed": "SEALED",
+    "cell.return": "RETURN TO NETWORK",
+    "cell.controls": "WASD move   /   hold RMB look   /   E record",
+    "cell.window": "Observation glass. Move your head to look around the subject.   /   E record",
+    "relay.title": "RELAY",
+    "relay.placeholder": "type a reply or a record…",
+    "relay.send": "SEND",
+    "relay.typing": "is typing…",
+    "relay.read": "read",
+    "relay.recv": "received",
+    "relay.default": "Stay on the nodes.",
+    "hint.gargoyle.observe": "Keep the effigy in view",
+    "hint.gargoyle.record": "[ E ]  record mark  {0} / 3",
+    "hint.gargoyle.room": "It is behind you. Face it, then [ E ]",
+    "hint.watcher.lean": "Two marks. Lean left, then right",
+    "hint.watcher.read": "Mark read:  {0}",
+    "hint.watcher.answer": "Answer in the relay panel",
+    "hint.crawler.plate": "[ E ]  inspect the scored plate",
+    "hint.crawler.far": "Walk to the scored plate",
+    "hint.crawler.site": "Find the sound. Look straight at it, then [ E ]   {0} / 3",
+    "hint.verified": "RECORD VERIFIED",
+    "hint.tracking": "Headset tracking lost. Everything is paused until it returns.",
+    "reverse.title": "Reverse route",
+    "reverse.0": "THE GARGOYLE  //  It only moves unseen. Face the monitor. Do not look back.",
+    "reverse.1": "THE WATCHER  //  He goes where you look. Meet his eyes, press E, then look into the glass.",
+    "reverse.2": "THE CRAWLER  //  It hides from a steady gaze. Hold it in view until it runs.",
+    "reverse.progress": "ROUTE  {0} / 5",
+    "result.kicker": "SESSION CLOSED",
+    "result.restart": "START NEW SESSION",
+    "pause.title": "Session paused",
+    "pause.resume": "RESUME",
+    "pause.saved": "Records are saved automatically. Closing the window keeps your place.",
+    "pause.intensity": "Effect intensity",
+    "pause.volume": "Volume",
+    "pause.flash": "Flash strength",
+    "mode.sim": "PC SIMULATOR",
+    "mode.live": "QUEST LINK",
+    "sim.controls": "Simulated head:  arrows turn   , . lean   Home centre   V room view      Mouse aims the torch",
+    "log.motion": "MOTION  //  unobserved interval",
+    "log.recorded": "Mark recorded:  {0}",
+    "log.needView": "No record. The subject left your view.",
+    "log.needDwell": "Hold it in view a moment longer.",
+    "log.contact": "Contact site {0} / 3 recorded",
+    "log.sealed": "{0}  //  SEALED",
+    "log.order": "Order rejected. Read left, then right.",
+    "cell.mirror": "It copies your head. Turn away from the glass to turn it.",
+    "cell.torch": "The controller in your hand is the only light. Point it through the glass.",
+    "hint.imitator.turn": "Turn your head until IT faces the lit mark   {0} / 3",
+    "hint.imitator.hold": "Hold it there   {0} / 3",
+    "hint.unlit.mark": "Find the painted mark with your light   {0} / 3",
+    "hint.unlit.mark.hold": "Hold the light on the mark   {0} / 3",
+    "hint.unlit.find": "It is in your room. Find it with the light.",
+    "hint.unlit.hold": "Hold the light on it",
+    "reverse.3": "THE IMITATOR  //  It does what you do. Lean toward the glass.",
+    "reverse.4": "THE UNLIT  //  It cannot stand in light. Hold your torch on it."
+  },
+  "nodes": [
+    {
+      "id": "LOCAL",
+      "kind": "local",
+      "x": 0.09,
+      "y": 0.56,
+      "label": "LOCAL",
+      "code": "session.bind(self)\nroute.out = OPEN",
+      "links": [
+        "NODE_01"
+      ]
+    },
+    {
+      "id": "NODE_01",
+      "kind": "cell",
+      "cell": 0,
+      "x": 0.26,
+      "y": 0.3,
+      "label": "NODE_01",
+      "code": "obs.hold(subject)\nif (!seen) advance()",
+      "links": [
+        "BLOCK_7A"
+      ]
+    },
+    {
+      "id": "BLOCK_7A",
+      "kind": "cell",
+      "cell": 1,
+      "x": 0.5,
+      "y": 0.2,
+      "label": "BLOCK_7A",
+      "code": "gaze.target = viewer\ngaze.lock = TRUE",
+      "links": [
+        "HASH_FRAGMENT",
+        "NULL_ROOT"
+      ]
+    },
+    {
+      "id": "HASH_FRAGMENT",
+      "kind": "cell",
+      "cell": 2,
+      "x": 0.76,
+      "y": 0.36,
+      "label": "HASH_FRAGMENT",
+      "code": "cell.count == 0\ntrace: ABOVE",
+      "links": [
+        "MIRROR_1F"
+      ]
+    },
+    {
+      "id": "MIRROR_1F",
+      "kind": "cell",
+      "cell": 3,
+      "x": 0.8,
+      "y": 0.68,
+      "label": "MIRROR_1F",
+      "code": "mirror(viewer)\nlead = 0.5 beat",
+      "links": [
+        "VOID_C4"
+      ]
+    },
+    {
+      "id": "VOID_C4",
+      "kind": "cell",
+      "cell": 4,
+      "x": 0.54,
+      "y": 0.78,
+      "label": "VOID_C4",
+      "code": "lux == 0\nstep()",
+      "links": [
+        "REVERSE"
+      ]
+    },
+    {
+      "id": "REVERSE",
+      "kind": "reverse",
+      "x": 0.28,
+      "y": 0.8,
+      "label": "REVERSE",
+      "code": "for r in routes:\n  r.invert()",
+      "links": [
+        "LOCAL"
+      ]
+    },
+    {
+      "id": "NULL_ROOT",
+      "kind": "locked",
+      "x": 0.52,
+      "y": 0.5,
+      "label": "NULL_ROOT",
+      "code": "?? ?? ??",
+      "lock": "No route. The index entry is blank."
+    }
+  ],
+  "cells": [
+    {
+      "code": "NODE_01",
+      "name": "THE GARGOYLE",
+      "ward": "LITHIC ARCHIVE",
+      "glyphs": [
+        "FORK",
+        "RING",
+        "SPIRE"
+      ],
+      "brief": "Stone effigy. Displaces only during a break in observation."
+    },
+    {
+      "code": "BLOCK_7A",
+      "name": "THE WATCHER",
+      "ward": "INTERVIEW WARD",
+      "glyphs": [
+        "HOOK",
+        "EYE"
+      ],
+      "question": "What did you see, left to right?",
+      "brief": "Seated subject. Tracks the visitor on the far side of the glass."
+    },
+    {
+      "code": "HASH_FRAGMENT",
+      "name": "THE CRAWLER",
+      "ward": "SERVICE VOID",
+      "glyphs": [
+        "EDGE",
+        "WALL",
+        "OVERHEAD"
+      ],
+      "brief": "Cell reads empty. Three contact sites outside the archive."
+    },
+    {
+      "code": "MIRROR_1F",
+      "name": "THE IMITATOR",
+      "ward": "MIRROR WARD",
+      "glyphs": [
+        "LEFT WALL",
+        "RIGHT WALL",
+        "CEILING"
+      ],
+      "brief": "Lay figure. Repeats the visitor, then precedes them."
+    },
+    {
+      "code": "VOID_C4",
+      "name": "THE UNLIT",
+      "ward": "DARK STORE",
+      "glyphs": [
+        "ASH",
+        "WIRE",
+        "TOOTH"
+      ],
+      "brief": "Held by light. Walks in the dark between looks."
+    }
+  ],
+  "lines": [
+    {
+      "id": "boot.1",
+      "on": "boot",
+      "from": "operator",
+      "text": "You're in. This relay is one-way glass: I see what you send, nothing else.",
+      "delay": 0.8
+    },
+    {
+      "id": "boot.2",
+      "on": "boot",
+      "from": "operator",
+      "text": "The archive sits behind a three-ring cipher. Turn each ring until its mark sits in the notch, then open the link.",
+      "delay": 2.6
+    },
+    {
+      "id": "link.1",
+      "on": "linked",
+      "from": "system",
+      "text": "HANDSHAKE ACCEPTED  //  display integrity 81%",
+      "delay": 0.2,
+      "typing": 0
+    },
+    {
+      "id": "link.2",
+      "on": "linked",
+      "from": "operator",
+      "text": "Link is up. Ignore the damage report, that display driver always complains.",
+      "delay": 1.4
+    },
+    {
+      "id": "link.3",
+      "on": "linked",
+      "from": "operator",
+      "text": "Five nodes. Each holds one observation record, three marks long. Start with NODE_01.",
+      "delay": 3.4,
+      "replies": [
+        {
+          "text": "What am I verifying?",
+          "say": "Five archived subjects. Record the marks and the node reads VERIFIED. That is all we need from you."
+        },
+        {
+          "text": "Who runs this archive?",
+          "say": "A department that stopped answering its phone. Focus on the nodes."
+        }
+      ]
+    },
+    {
+      "id": "c0.enter",
+      "on": "cell.enter",
+      "cell": 0,
+      "from": "operator",
+      "text": "First record. Keep the effigy in view until a mark shows on it, then press E. Three marks.",
+      "delay": 1.0
+    },
+    {
+      "id": "c0.learned.s",
+      "on": "cell.learned",
+      "cell": 0,
+      "from": "system",
+      "text": "MOTION  //  NODE_01  //  unobserved interval 0.6 s",
+      "delay": 0.1,
+      "typing": 0
+    },
+    {
+      "id": "c0.learned",
+      "on": "cell.learned",
+      "cell": 0,
+      "from": "operator",
+      "text": "That's stone. It can't have… Watch the screen and the room. Do not give it an interval.",
+      "delay": 1.3
+    },
+    {
+      "id": "c0.out.s",
+      "on": "entity.room",
+      "cell": 0,
+      "from": "system",
+      "text": "ROUTE NODE_01 > LOCAL  //  INVERTED",
+      "delay": 0.1,
+      "typing": 0
+    },
+    {
+      "id": "c0.out.1",
+      "on": "entity.room",
+      "cell": 0,
+      "from": "operator",
+      "text": "It's gone from my feed. Where did it",
+      "delay": 1.0,
+      "cut": true
+    },
+    {
+      "id": "c0.out.2",
+      "on": "entity.room",
+      "cell": 0,
+      "from": "operator",
+      "text": "Behind you. Turn around. The record is still on it, same key.",
+      "delay": 3.4
+    },
+    {
+      "id": "c0.done",
+      "on": "cell.verified",
+      "cell": 0,
+      "from": "operator",
+      "text": "Record accepted. NODE_01 reads VERIFIED. Go back to the network.",
+      "delay": 0.9
+    },
+    {
+      "id": "c1.enter",
+      "on": "cell.enter",
+      "cell": 1,
+      "from": "operator",
+      "text": "BLOCK_7A. One subject, seated behind observation glass. He carries two marks the camera can't see head-on. Lean left, then right.",
+      "delay": 1.0
+    },
+    {
+      "id": "c1.lean",
+      "on": "watcher.leaned",
+      "cell": 1,
+      "from": "unknown",
+      "text": "Did you think moving sideways would hide you?",
+      "delay": 0.7
+    },
+    {
+      "id": "c1.clues",
+      "on": "watcher.read",
+      "cell": 1,
+      "from": "operator",
+      "text": "Both marks. Give me the order, left to right.",
+      "delay": 0.8
+    },
+    {
+      "id": "c1.done",
+      "on": "cell.verified",
+      "cell": 1,
+      "from": "operator",
+      "text": "Verification received. Checking the other end of the conn",
+      "delay": 0.5,
+      "cut": true
+    },
+    {
+      "id": "c1.exit.s",
+      "on": "transfer.started",
+      "cell": 1,
+      "from": "system",
+      "text": "BOUNDARY EVENT  //  BLOCK_7A  //  glass load exceeded",
+      "delay": 2.4,
+      "typing": 0
+    },
+    {
+      "id": "c1.out.u",
+      "on": "entity.room",
+      "cell": 1,
+      "from": "unknown",
+      "text": "Thank you for looking.",
+      "delay": 0.6
+    },
+    {
+      "id": "c1.out",
+      "on": "entity.room",
+      "cell": 1,
+      "from": "operator",
+      "text": "That is not supposed to be possible. He stays still while someone is in his line. Don't test it. Open the last node.",
+      "delay": 3.0
+    },
+    {
+      "id": "c2.enter",
+      "on": "cell.enter",
+      "cell": 2,
+      "from": "operator",
+      "text": "HASH_FRAGMENT reads empty. Find where it went. Start with the scored plate on the floor.",
+      "delay": 1.0
+    },
+    {
+      "id": "c2.trail.u",
+      "on": "crawler.trail",
+      "cell": 2,
+      "from": "unknown",
+      "text": "That sound is on your side of the glass.",
+      "delay": 1.2
+    },
+    {
+      "id": "c2.trail",
+      "on": "crawler.trail",
+      "cell": 2,
+      "from": "operator",
+      "text": "Three contact sites. Find each one in your room, look straight at it and press E.",
+      "delay": 3.2
+    },
+    {
+      "id": "all.a",
+      "on": "all.out",
+      "mode": 0,
+      "from": "operator",
+      "text": "Five records verified. Five routes inverted. That was the transaction, and it was never mine to explain to you.",
+      "delay": 3.5
+    },
+    {
+      "id": "all.b",
+      "on": "all.out",
+      "mode": 1,
+      "from": "operator",
+      "text": "All five are on your side. That is on us, not you. There is a reverse route and you are the only one who can walk it.",
+      "delay": 3.5
+    },
+    {
+      "id": "all.rev",
+      "on": "all.out",
+      "from": "system",
+      "text": "NODE REVERSE  //  UNLOCKED",
+      "delay": 6.5,
+      "typing": 0
+    },
+    {
+      "id": "rev.open",
+      "on": "reverse.open",
+      "from": "operator",
+      "text": "Each of them still obeys the rule you learned. Use it. Send them back one at a time.",
+      "delay": 0.8
+    },
+    {
+      "id": "rev.sealed",
+      "on": "contained",
+      "from": "system",
+      "text": "ROUTE RESTORED  //  seal confirmed",
+      "delay": 0.3,
+      "typing": 0
+    },
+    {
+      "id": "end.a",
+      "on": "ending",
+      "mode": 0,
+      "from": "unknown",
+      "text": "You closed five doors. Count the receipts.",
+      "delay": 1.5
+    },
+    {
+      "id": "end.b",
+      "on": "ending",
+      "mode": 1,
+      "from": "operator",
+      "text": "All five signals are back in their cells. The relay is closing. Thank you.",
+      "delay": 1.5
+    },
+    {
+      "id": "c2.done",
+      "on": "cell.verified",
+      "cell": 2,
+      "from": "operator",
+      "text": "Third record in. Don't look u",
+      "delay": 0.3,
+      "cut": true
+    },
+    {
+      "id": "c3.enter",
+      "on": "cell.enter",
+      "cell": 3,
+      "from": "operator",
+      "text": "MIRROR_1F. A lay figure. It repeats whoever is in front of the glass. Its marks are on the walls beside it, so make it look at them: turn your own head.",
+      "delay": 1.0
+    },
+    {
+      "id": "c3.learned",
+      "on": "cell.learned",
+      "cell": 3,
+      "from": "unknown",
+      "text": "It moved first that time. Did you notice?",
+      "delay": 0.9
+    },
+    {
+      "id": "c3.done",
+      "on": "cell.verified",
+      "cell": 3,
+      "from": "operator",
+      "text": "Record accepted. Now look back at the glass. Slowly.",
+      "delay": 0.4
+    },
+    {
+      "id": "c3.out",
+      "on": "entity.room",
+      "cell": 3,
+      "from": "system",
+      "text": "ROUTE MIRROR_1F > LOCAL  //  INVERTED",
+      "delay": 0.2,
+      "typing": 0
+    },
+    {
+      "id": "c3.out.u",
+      "on": "entity.room",
+      "cell": 3,
+      "from": "unknown",
+      "text": "Do not turn to look at it. It will only turn too.",
+      "delay": 1.8
+    },
+    {
+      "id": "c4.enter",
+      "on": "cell.enter",
+      "cell": 4,
+      "from": "operator",
+      "text": "VOID_C4 has no working light. Use the one in your hand: point the controller through the glass. Three painted marks. Keep an eye on what stands at the back.",
+      "delay": 1.0
+    },
+    {
+      "id": "c4.learned",
+      "on": "cell.learned",
+      "cell": 4,
+      "from": "operator",
+      "text": "It walks when the light is off it. You cannot hold the marks and it at once. Be quick.",
+      "delay": 0.8
+    },
+    {
+      "id": "c4.done",
+      "on": "cell.verified",
+      "cell": 4,
+      "from": "operator",
+      "text": "Last record. Your torch is flick",
+      "delay": 0.2,
+      "cut": true
+    },
+    {
+      "id": "c4.out",
+      "on": "entity.room",
+      "cell": 4,
+      "from": "unknown",
+      "text": "Now it is dark on your side too.",
+      "delay": 1.0
+    },
+    {
+      "id": "c4.pinned",
+      "on": "unlit.pinned",
+      "cell": 4,
+      "from": "system",
+      "text": "ROUTE VOID_C4 > LOCAL  //  INVERTED",
+      "delay": 0.2,
+      "typing": 0
+    }
+  ],
+  "endings": [
+    {
+      "mode": 0,
+      "title": "Containment restored",
+      "body": "The archive marks all five doors as closed. A sixth receipt carries your session ID."
+    },
+    {
+      "mode": 1,
+      "title": "Containment restored",
+      "body": "All five signals returned to their cells. The relay has gone quiet."
+    }
+  ]
+}

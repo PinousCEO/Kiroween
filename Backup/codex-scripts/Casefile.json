@@ -1,0 +1,57 @@
+{
+  "operatorName": "Relay 09",
+  "mission": "Verify the nodes. Recover the observation records.",
+  "reversal": "Reverse each route and restore containment.",
+  "connected": "Handshake accepted. Open the first archive.",
+  "breach": "Verification received. Checking the other end of the connection.",
+  "follow": "Did you think moving sideways would hide you?",
+  "unknown": "That sound is on your side of the glass.",
+  "repair": "Hold the subject in view and press E to reverse its connection.",
+  "ending": "All three signals returned to their cells. The relay has gone quiet.",
+  "alternate": "The archive marks all three doors as closed. A fourth receipt has your session ID.",
+  "key": [
+    2,
+    1,
+    3
+  ],
+  "cells": [
+    {
+      "code": "NODE_01",
+      "name": "The Gargoyle",
+      "task": "Face the stone effigy. Wait for a mark, then press E. Recover three marks.",
+      "record": "The stone changes when you look away. Record while the mark is lit.",
+      "prompt": "Does it move under observation?",
+      "reply": "Only during a break in observation.",
+      "glyphs": [
+        "FORK",
+        "RING",
+        "SPIRE"
+      ]
+    },
+    {
+      "code": "BLOCK_7A",
+      "name": "The Watcher",
+      "task": "Read both collar marks. Lean left, then right, and report their order.",
+      "record": "The seated figure follows the visitor on the other side of the glass.",
+      "prompt": "What did you see, left to right?",
+      "reply": "The gaze follows my seat.",
+      "glyphs": [
+        "HOOK",
+        "EYE"
+      ]
+    },
+    {
+      "code": "HASH_FRAGMENT",
+      "name": "The Crawler",
+      "task": "Approach the scratched plate and press E. Follow the sound and record each site.",
+      "record": "Three contact points. The final signal is above the observer.",
+      "prompt": "Where did the trail end?",
+      "reply": "Directly overhead.",
+      "glyphs": [
+        "EDGE",
+        "WALL",
+        "OVERHEAD"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+PC simulated. Ghost and skeleton transition, tracking loss, eight arrivals, inside/outside, pointing, kill, XP offer, keyboard and simulated finger/pinch selection, timed boss checkpoint, win, retry, damage, loss and return passed.

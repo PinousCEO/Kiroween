@@ -1,0 +1,165 @@
+{
+ "materials": {
+  "metal_office_desk": {
+   "blend": "HASHED",
+   "base": "metal_office_desk_diff_2k.jpg",
+   "normal": "metal_office_desk_nor_gl_2k.jpg",
+   "rough": "metal_office_desk_arm_2k.jpg"
+  }
+ },
+ "parts": [
+  {
+   "name": "metal_office_desk",
+   "min": [
+    -1.0,
+    -0.448,
+    0.0
+   ],
+   "max": [
+    1.0,
+    0.4691,
+    0.7875
+   ],
+   "tris": 4186,
+   "materials": [
+    "metal_office_desk"
+   ]
+  },
+  {
+   "name": "metal_office_desk_drawer_01",
+   "min": [
+    0.5122,
+    -0.4781,
+    0.5503
+   ],
+   "max": [
+    0.9236,
+    0.3006,
+    0.7123
+   ],
+   "tris": 368,
+   "materials": [
+    "metal_office_desk"
+   ]
+  },
+  {
+   "name": "metal_office_desk_drawer_02",
+   "min": [
+    0.5133,
+    -0.4764,
+    0.3869
+   ],
+   "max": [
+    0.9246,
+    0.3022,
+    0.5488
+   ],
+   "tris": 368,
+   "materials": [
+    "metal_office_desk"
+   ]
+  },
+  {
+   "name": "metal_office_desk_drawer_03",
+   "min": [
+    0.5121,
+    -0.4735,
+    0.2218
+   ],
+   "max": [
+    0.9235,
+    0.3051,
+    0.3838
+   ],
+   "tris": 368,
+   "materials": [
+    "metal_office_desk"
+   ]
+  },
+  {
+   "name": "metal_office_desk_drawer_04",
+   "min": [
+    -0.9235,
+    -0.4762,
+    0.5473
+   ],
+   "max": [
+    -0.5121,
+    0.3025,
+    0.7092
+   ],
+   "tris": 368,
+   "materials": [
+    "metal_office_desk"
+   ]
+  },
+  {
+   "name": "metal_office_desk_drawer_05",
+   "min": [
+    -0.9234,
+    -0.4735,
+    0.3843
+   ],
+   "max": [
+    -0.512,
+    0.3051,
+    0.5462
+   ],
+   "tris": 368,
+   "materials": [
+    "metal_office_desk"
+   ]
+  },
+  {
+   "name": "metal_office_desk_drawer_06",
+   "min": [
+    -0.9235,
+    -0.4735,
+    0.2218
+   ],
+   "max": [
+    -0.5121,
+    0.3051,
+    0.3838
+   ],
+   "tris": 368,
+   "materials": [
+    "metal_office_desk"
+   ]
+  },
+  {
+   "name": "metal_office_desk_tray_01",
+   "min": [
+    -0.9246,
+    -0.439,
+    0.7277
+   ],
+   "max": [
+    -0.5111,
+    0.1129,
+    0.7504
+   ],
+   "tris": 252,
+   "materials": [
+    "metal_office_desk"
+   ]
+  },
+  {
+   "name": "metal_office_desk_tray_02",
+   "min": [
+    0.5112,
+    -0.4365,
+    0.7277
+   ],
+   "max": [
+    0.9246,
+    0.1154,
+    0.7504
+   ],
+   "tris": 252,
+   "materials": [
+    "metal_office_desk"
+   ]
+  }
+ ]
+}
