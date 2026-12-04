@@ -64,9 +64,32 @@ namespace BlackGate.EditorTools
                         "the final pull into the glass lost its acceleration");
                     Require(Mathf.Abs((Depth(.004f)-Depth(0))/(Depth(0)-Depth(-.004f))-1)<.05f,
                         "the visitor's speed jumped at the glass seam");
+                    // Project the court trajectory onto the measured physical pane from the seat.
+                    // Marching straight down the centre line used to pass every depth-only check.
+                    Vector2 OnPane(float since)
+                    {
+                        var at=GhostHouseFlight.Position(slot,lobbyTime+cross+since,seat,size,cross+since);
+                        return (Vector2)Vector3.Lerp(seat,at,-seat.z/(at.z-seat.z));
+                    }
+                    var centre=(Vector2)seam;
+                    var lane=OnPane(.95f)-centre;
+                    var bank=OnPane(.95f)-OnPane(.38f);
+                    Require(Mathf.Abs(lane.x)/size.x+Mathf.Abs(lane.y)/size.y>.19f &&
+                        bank.magnitude>.035f,"crossed visitor never banks visibly across the actual monitor");
+                    foreach(float since in new[]{.55f,1.12f,1.63f})
+                    {
+                        float age=cross+since;
+                        float scale=GhostHouseFlight.Scale(slot,lobbyTime+age,age);
+                        float viewScale=scale*(-seat.z)/(Depth(since)-seat.z);
+                        Require(Depth(since)>.15f && viewScale/size.y>.084f,
+                            "the visitor shrinks into an unreadable dot before its court flight");
+                    }
+                    float retired=cross+GhostHouseFlight.CourtFlight+.002f;
+                    Require(GhostHouseFlight.Scale(slot,lobbyTime+retired,retired)==0,
+                        "visitor did not leave after its court flight");
                     var previous=GhostHouseFlight.Position(slot,lobbyTime,seat,size);
                     bool inside=false;
-                    for(int step=1;step<=225;step++)
+                    for(int step=1;step<=Mathf.CeilToInt(GhostHouseFlight.Departed*60);step++)
                     {
                         float age=step/60f;
                         var p=GhostHouseFlight.Position(slot,lobbyTime+age,seat,size,age);

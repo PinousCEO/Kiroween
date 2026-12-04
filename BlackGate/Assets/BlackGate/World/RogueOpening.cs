@@ -6,7 +6,7 @@ namespace BlackGate
     // Shared by the authority, both render cameras and the card hit volumes.
     public static class RogueOpening
     {
-        public const float Duration=5.65f, Flight=1.55f;
+        public const float Duration=6.55f, Flight=1.55f;
         public const string CourtCapture="RogueOpening/CourtStandby";
         public const string TitleFolder="RogueOpening/Title05/";
         public const string TitleCourt=TitleFolder+"Court";
@@ -38,7 +38,7 @@ namespace BlackGate
             if (!pressed && !pose.fingerValid && pose.handValid && StartHit(pose.hand,pose.handForward,pose.size)) return true;
             return StartHit(pose.eye,pose.forward,pose.size);
         }
-        public static float Depart(int slot) => 3.15f+.20f*slot;
+        public static float Depart(int slot) => 4.05f+.20f*slot;
         public static float CardReveal(int slot,float age) =>
             Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,.43f,age-Depart(slot)-Flight));
 
@@ -263,26 +263,112 @@ namespace BlackGate
 
     sealed partial class SpellRibbons
     {
+        // Two soft sheets unwrap from the hem. Broad immediately behind the
+        // traveller, each splits into a drawn-out wisp with an intermittent pearl edge.
+        void VisitorWake(GateWire w,int slot,float age,float speed,float fade)
+        {
+            var tint=GhostHouseFlight.Accent(slot);
+            float scale=GhostHouseFlight.Scale(slot,w.cueTime,age);
+            if(scale<.005f)return;
+            float after=age-GhostHouseFlight.CrossAge(slot);
+            float strength=Mathf.SmoothStep(0,1,speed/.23f)*fade;
+            float length=Mathf.Lerp(.35f,.22f,Mathf.SmoothStep(0,1,after/.47f));
+            for(int j=0;j<corePath.Length;j++)
+            {
+                float lag=length*(1-j/(float)(corePath.Length-1));
+                corePath[j]=GhostHouseFlight.Position(slot,w.cueTime-lag,w.seat,w.size,age-lag);
+            }
+            var velocity=corePath[corePath.Length-1]-corePath[corePath.Length-3];
+            if(velocity.sqrMagnitude<.0000001f)return;
+            // Body lengthens along its velocity while the fabric is being pulled.
+            // Back each sample off the body centre so the wake meets the hem.
+            for(int j=0;j<corePath.Length;j++)
+            {
+                float u=j/(float)(corePath.Length-1);
+                var tangent=corePath[Mathf.Min(corePath.Length-1,j+1)]-corePath[Mathf.Max(0,j-1)];
+                helixPath[j]=corePath[j]-tangent.normalized*(scale*.51f*Mathf.SmoothStep(0,1,u));
+            }
+            float width=Mathf.Min(.75f*scale,Mathf.Min(w.size.x,w.size.y)*.13f)*strength;
+            Color rich=Color.Lerp(tint,new Color(.12f,.44f,.52f),.35f);
+            if(slot%3==1) rich=Color.Lerp(tint,new Color(.44f,.20f,.66f),.48f);
+            for(int layer=0;layer<3;layer++)
+            {
+                int first=vertices.Count;
+                Vector3 previousSide=Vector3.zero;
+                for(int j=0;j<helixPath.Length;j++)
+                {
+                    float u=j/(float)(helixPath.Length-1);
+                    var tangent=helixPath[Mathf.Min(helixPath.Length-1,j+1)]-helixPath[Mathf.Max(0,j-1)];
+                    var side=Vector3.Cross(tangent,eye-helixPath[j]);
+                    if(side.sqrMagnitude<1e-10f)side=Vector3.Cross(tangent,Vector3.up);
+                    side.Normalize();
+                    if(Vector3.Dot(side,previousSide)<0)side=-side;
+                    previousSide=side;
+                    float flutter=Mathf.Sin(u*7-slot*2+w.cueTime*5);
+                    float belly=Mathf.Sin(Mathf.PI*u);
+                    float pocket=Mathf.SmoothStep(0,1,u/.69f)*Mathf.Lerp(1,.28f,Mathf.SmoothStep(0,1,(u-.73f)/.27f));
+                    float drift=width*belly*(.28f*flutter+(layer==0?0:layer==1?.40f:-.57f));
+                    var centre=helixPath[j]+side*drift;
+                    float halfWidth=width*pocket*(layer==0?1.25f:layer==1?.62f:.23f);
+                    vertices.Add(centre-side*halfWidth); vertices.Add(centre+side*halfWidth);
+                    uv.Add(new Vector2(0,2)); uv.Add(new Vector2(1,2));
+                    float alpha=layer==0?.47f:layer==1?.73f:.39f*(.56f+.44f*flutter);
+                    Color colour=layer==0?rich:layer==1?tint:Color.Lerp(tint,Pearl,.77f);
+                    var ink=(Color32)Alpha(colour,alpha*strength*Mathf.SmoothStep(0,1,u/.43f));
+                    colors.Add(ink); colors.Add(ink);
+                    if(j==0)continue;
+                    int n=first+j*2-2;
+                    tris.Add(n);tris.Add(n+1);tris.Add(n+3);tris.Add(n);tris.Add(n+3);tris.Add(n+2);
+                }
+            }
+            // Scattered, uneven motes spaced along travelled world positions.
+            for(int mote=0;mote<4;mote++)
+            {
+                float phase=Mathf.Repeat(w.cueTime*(1.46f+.09f*mote)+slot*.618f+mote*.247f,1);
+                float lag=phase*(helixPath.Length-1);
+                int j=Mathf.Min(helixPath.Length-2,Mathf.FloorToInt(lag));
+                int k=helixPath.Length-1-j;
+                var p=Vector3.Lerp(helixPath[k],helixPath[k-1],lag-j);
+                var forward=(helixPath[k]-helixPath[k-1]).normalized;
+                Basis(forward,out var right,out var up);
+                float roll=mote*2.40f+slot+.85f*phase;
+                p+=(right*Mathf.Cos(roll)+up*Mathf.Sin(roll))*(width*(.47f+1.32f*phase));
+                float life=Mathf.Sin(phase*Mathf.PI);
+                float radius=Mathf.Min(scale*.085f,.0054f)*(.44f+.63f*life)*strength;
+                Glow(p,radius*1.9f,Alpha(tint,.24f*life));
+                Glow(p,radius,Alpha(Pearl,.83f*life));
+            }
+        }
         void DrawOpeningWisps(GateWire w,float age)
         {
             if(w.rogue.titleStarted && age<GhostHouseFlight.Departed)
             {
+                if(age<GhostHouseFlight.PortalClosed)
+                {
+                    float radius=GhostHouseMouth.Radius(w.size)*Mathf.SmoothStep(0,1,age/.62f)
+                        *(1-Mathf.SmoothStep(0,1,(age-GhostHouseFlight.PortalClosed+.64f)/.64f));
+                    Vector3 centre=GhostHouseFlight.PortalCentre(w.size);
+                    for(int j=0;j<18;j++)
+                    {
+                        float seed=Hash(j+9.71f);
+                        float fall=Mathf.Repeat(seed*3+age*(.56f+.53f*seed),1);
+                        float a=j*2.39996f+.38f*age+fall*fall*.48f;
+                        var radial=XY(a);
+                        var p=centre+radial*(radius*(1.37f-.55f*fall*fall));
+                        p.z=radius*Mathf.Lerp(-.53f,.32f,fall);
+                        float spark=radius*(.013f+.013f*seed)*Mathf.Sin(Mathf.PI*fall);
+                        Glow(p,spark*2f,Alpha(Gold,.26f));
+                        Glow(p,spark,Alpha(Pearl,.83f));
+                    }
+                }
                 // Sample the same trajectories as the bodies instead of keeping
                 // local trail history; catch-up snapshots and both eyes agree.
                 for(int i=0;i<GhostHouseFlight.Count;i++)
                 {
                     float flight=GhostHouseFlight.Flight(i,age);
-                    float tailLife=1-Mathf.InverseLerp(.12f,.63f,age-GhostHouseFlight.CrossAge(i));
+                    float tailLife=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.37f,.98f,age-GhostHouseFlight.CrossAge(i)));
                     if(flight<=0 || tailLife<=0)continue;
-                    Color tint=GhostHouseFlight.Accent(i);
-                    for(int j=0;j<corePath.Length;j++)
-                    {
-                        float lag=.25f*(1-j/(float)(corePath.Length-1));
-                        corePath[j]=GhostHouseFlight.Position(i,w.cueTime-lag,w.seat,w.size,age-lag);
-                    }
-                    float width=Mathf.Min(w.size.x,w.size.y)*.025f*Mathf.SmoothStep(0,1,flight/.20f);
-                    Strip(corePath,width,tint,.78f*tailLife);
-                    Strip(corePath,width*.30f,Pearl,.80f*tailLife);
+                    VisitorWake(w,i,age,flight,tailLife);
                 }
             }
             var choices=w.rogue.choices;
@@ -296,7 +382,7 @@ namespace BlackGate
                 float flight=(age-RogueOpening.Depart(slot))/RogueOpening.Flight;
                 if(flight<0)
                 {
-                    float kindle=Mathf.SmoothStep(0,1,(age-2.98f-slot*.12f)/.35f);
+                    float kindle=Mathf.SmoothStep(0,1,(age-3.88f-slot*.12f)/.35f);
                     Vector3 source=RogueOpening.WispPosition(slot,0,w.size);
                     Glow(source,scale*.069f*kindle,Alpha(ink,.73f*kindle));
                     Glow(source,scale*.030f*kindle,Alpha(Pearl,kindle));

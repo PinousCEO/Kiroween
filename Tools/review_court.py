@@ -175,20 +175,34 @@ def main():
                 raise RuntimeError("The monitor and room film have different frame inventories.")
             print(f"Matched film: {evidence / 'monitor-frames'} and {evidence / 'frames'}")
         elif args.title or args.portal_film:
-            for timecode in ("010", "090", "155", "210", "265", "318", "380", "530"):
+            for timecode in ("010", "090", "155", "210", "265", "318", "380", "416", "465", "530", "645"):
                 for side in ("monitor", "room"):
                     frame = evidence / f"portal-{timecode}-{side}.png"
                     if not frame.is_file() or not frame.stat().st_size:
                         raise RuntimeError(f"Missing portal capture: {frame}")
-            print(f"Eight matched monitor and simulated MR frames: {evidence}")
+            measurements = (evidence / "landed-visitors.txt").read_text(encoding="utf-8-sig").splitlines()
+            if len(measurements) != 4:
+                raise RuntimeError("Missing post-crossing visitor controls.")
+            for measurement in measurements:
+                visitor = measurement.split()[0]
+                for control in ("monitor", "without-body", "without-eyes", "room", "room-without-body"):
+                    frame = evidence / f"{visitor}-{control}.png"
+                    if not frame.is_file() or not frame.stat().st_size:
+                        raise RuntimeError(f"Missing post-crossing render control: {frame}")
+            print(f"11 paired camera stills and 4 measured visitor poses: {evidence}")
             if args.portal_film:
                 film = evidence / "film"
+                fps, count = map(int, (film / "timing.txt").read_text(encoding="utf-8-sig").split())
+                corners = [list(map(float, row.split())) for row in (film / "screen-quad.txt").read_text().splitlines()]
+                if (fps != 24 or count < 158 or len(corners) != 4
+                        or any(len(point) != 2 or not all(0 < v < 1 for v in point) for point in corners)):
+                    raise RuntimeError("Invalid portal film timing or measured screen projection.")
                 for side in ("monitor", "room"):
-                    expected = [f"{i:03d}-{side}.jpg" for i in range(138)]
+                    expected = [f"{i:03d}-{side}.jpg" for i in range(count)]
                     actual = sorted(path.name for path in film.glob(f"*-{side}.jpg") if path.stat().st_size)
                     if actual != expected:
                         raise RuntimeError(f"Incomplete {side} portal film in {film}")
-                print(f"138 matched frames at 24 fps: {film}")
+                print(f"{count} matched frames at {fps} fps: {film}")
         else:
             print(f"Motion frames: {frames}")
     finally:

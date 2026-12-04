@@ -6,6 +6,7 @@ Shader "BlackGate/LanternVisitor"
         _VeilMotion("Lag XZ, clock, phase",Vector)=(0,0,0,0)
         _Eyes("Look XY and lid opening",Vector)=(0,0,1,0)
         _LampDirection("Direction towards the monitor",Vector)=(0,0,1,0)
+        _GhostHalf("Side of physical monitor",Float)=0
     }
     SubShader
     {
@@ -22,7 +23,9 @@ Shader "BlackGate/LanternVisitor"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 float4 _Accent, _VeilMotion, _Eyes, _LampDirection;
+                float _GhostHalf;
             CBUFFER_END
+            float4x4 _GateInverse;
             struct Attributes
             {
                 float4 positionOS:POSITION; float3 normalOS:NORMAL; float2 uv:TEXCOORD0;
@@ -63,6 +66,8 @@ Shader "BlackGate/LanternVisitor"
             half4 Frag(Varyings i):SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                float panelZ=mul(_GateInverse,float4(i.world,1)).z;
+                clip(panelZ*_GhostHalf);
                 half3 n=normalize(i.normalWS);
                 half3 view=normalize(GetWorldSpaceViewDir(i.world));
                 half ndv=saturate(dot(n,view));

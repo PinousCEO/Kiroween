@@ -9,12 +9,21 @@ namespace BlackGate
     public static class GhostHouseFlight
     {
         public const int Count=8;
-        public const float Departed=3.75f;
+        public const float PortalClosed=3.75f, Departed=5.50f;
+        public const float CourtFlight=2.38f;
         const float FlightDuration=1.68f, GlassFraction=.80f;
         static float Launch(int slot) => .37f+.17f*slot;
         public static float Flight(int slot,float age) => Mathf.Clamp01((age-Launch(slot))/FlightDuration);
         public static float CrossAge(int slot) => Launch(slot)+FlightDuration*GlassFraction;
         public static Vector3 PortalCentre(Vector2 size) => new Vector3(0,size.y*.065f,0);
+        // Where the spirits wheel round and look back, in fractions of the
+        // physical monitor. Distinct lanes let the player follow one face.
+        static readonly Vector2[] lanes={
+            new Vector2(-.30f,.14f),new Vector2(.28f,-.11f),
+            new Vector2(-.16f,-.19f),new Vector2(.13f,.24f),
+            new Vector2(-.37f,-.06f),new Vector2(.36f,.11f),
+            new Vector2(-.14f,.20f),new Vector2(.11f,-.18f)
+        };
         static readonly Color[] colours = {
             new Color32(131,229,219,255), new Color32(199,180,244,255),
             new Color32(255,208,145,255), new Color32(161,207,248,255),
@@ -98,6 +107,26 @@ namespace BlackGate
             float angle=slot*2.40f+winding*Mathf.Max(0,u-.42f)*5.6f;
             Vector3 spiral=new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0);
             float entryDepth=Mathf.Min(.21f,Mathf.Max(.08f,-seat.z*.34f));
+            float insideTime=openingAge-CrossAge(slot);
+            if(insideTime>=0)
+            {
+                // Continue at precisely the incoming speed. Then bank across
+                // the courtyard, glance back, and fly off under the far arch.
+                float speed=entryDepth*2.7f/(FlightDuration*(GlassFraction-.42f));
+                float onward=Ease(insideTime,1.44f,CourtFlight);
+                float depth=speed*insideTime/(1+1.1f*insideTime)+onward*.88f;
+                float bank=Ease(insideTime,0,.81f);
+                var lane=lanes[slot];
+                float bob=Mathf.Sin(insideTime*5.6f+slot)*.031f;
+                var offset=new Vector3(monitor.x*lane.x*(1-.85f*onward),
+                    monitor.y*((lane.y+bob)*(1-onward)+.095f*onward),0)*bank;
+                var mark=centre+offset;
+                // Preserve the composition on both narrow and wide monitors
+                // while leaving the 3-D path anchored when the head moves.
+                float perspective=depth/Mathf.Max(.25f,-seat.z);
+                return new Vector3(mark.x+(mark.x-seat.x)*perspective,
+                    mark.y+(mark.y-seat.y)*perspective,depth);
+            }
             if(u<=.42f)
             {
                 // Sweep along the outside of the chair first. A visitor behind the
@@ -119,8 +148,7 @@ namespace BlackGate
             float pull=tIn*tIn*(.30f+.70f*tIn);
             float funnel=Mathf.Max(0,1-pull);
             var q=centre+spiral*(aperture*funnel*funnel);
-            float beyond=tIn-1;
-            q.z=entryDepth*(beyond<0 ? -funnel : 2.7f*beyond/(1+1.9f*beyond));
+            q.z=-entryDepth*funnel;
             return q;
         }
 
@@ -128,9 +156,10 @@ namespace BlackGate
         {
             float size=slot==2?.089f:slot==3||slot==5?.065f:.079f;
             float u=Flight(slot,openingAge);
-            float room=1-.85f*Ease(u,.47f,GlassFraction);
-            float inner=.15f+.30f*Ease(u,GlassFraction,.91f);
-            return size*Ease(cueTime,0,.47f)*(u<GlassFraction?room:inner)*(1-Ease(u,.91f,1));
+            float since=openingAge-CrossAge(slot);
+            float silhouette=1-.26f*Ease(u,.46f,GlassFraction);
+            if(since>=0) silhouette=.74f+.52f*Ease(since,0,.56f);
+            return size*Ease(cueTime,0,.47f)*silhouette*(1-Ease(since,1.85f,CourtFlight));
         }
 
         public static float Facing(int slot,float cueTime,Vector3 seat,Vector2 monitor,float openingAge=-1f)
@@ -207,8 +236,9 @@ namespace BlackGate
     sealed class GhostHouseVisitors
     {
         readonly Transform root;
-        readonly bool inside,outside;
         readonly Transform[] figures=new Transform[GhostHouseFlight.Count];
+        readonly MeshRenderer[] roomBodies=new MeshRenderer[GhostHouseFlight.Count];
+        readonly MeshRenderer[] courtBodies=new MeshRenderer[GhostHouseFlight.Count];
         readonly Material[] fabrics=new Material[GhostHouseFlight.Count];
         readonly GhostHouseTap[] taps=new GhostHouseTap[GhostHouseFlight.Count];
         int seed;
@@ -219,7 +249,6 @@ namespace BlackGate
 
         public GhostHouseVisitors(Kit kit,Transform frame,bool inside,bool outside)
         {
-            this.inside=inside; this.outside=outside;
             root=Kit.Node(frame,"Lantern house visitors",Vector3.zero,Realm.RoomLayer);
             root.gameObject.SetActive(false);
             shroud=LanternVeil.Create();
@@ -229,12 +258,23 @@ namespace BlackGate
                 var cloth=fabrics[i]=kit.Own(new Material(shader));
                 cloth.SetColor("_Accent",GhostHouseFlight.Accent(i));
                 var t=figures[i]=Kit.Node(root,"Lantern spirit "+(i+1),Vector3.zero,Realm.RoomLayer);
-                t.gameObject.AddComponent<MeshFilter>().sharedMesh=shroud;
-                var mesh=t.gameObject.AddComponent<MeshRenderer>();
-                mesh.sharedMaterial=cloth;
-                mesh.renderingLayerMask=Realm.RoomLight;
-                mesh.shadowCastingMode=ShadowCastingMode.Off; mesh.receiveShadows=false;
+                if(outside) roomBodies[i]=Half(t,cloth,false);
+                if(inside) courtBodies[i]=Half(t,cloth,true);
             }
+        }
+
+        MeshRenderer Half(Transform figure,Material cloth,bool screen)
+        {
+            var mesh=Kit.Node(figure,screen?"Court half":"Room half",Vector3.zero,screen?Realm.ScreenLayer:Realm.RoomLayer);
+            mesh.gameObject.AddComponent<MeshFilter>().sharedMesh=shroud;
+            var body=mesh.gameObject.AddComponent<MeshRenderer>();
+            body.sharedMaterial=cloth;
+            body.renderingLayerMask=screen?Realm.ScreenLight:Realm.RoomLight;
+            body.shadowCastingMode=ShadowCastingMode.Off; body.receiveShadows=false;
+            var side=new MaterialPropertyBlock();
+            side.SetFloat("_GhostHalf",screen?1:-1);
+            body.SetPropertyBlock(side);
+            return body;
         }
 
         public void Apply(GateWire w,float dt)
@@ -260,17 +300,16 @@ namespace BlackGate
                 float clock=w.cueTime;
                 Vector3 p=GhostHouseFlight.Position(i,clock,w.seat,w.size,age);
                 float scale=GhostHouseFlight.Scale(i,clock,age)*GhostHouseFlight.EyeVisibility(Vector3.Distance(p,w.eye));
-                bool inCourt=p.z>=0;
-                bool visible=scale>.0001f && (inCourt ? inside : outside);
+                bool drawCourt=courtBodies[i] && p.z > -scale*1.8f;
+                bool drawRoom=roomBodies[i] && p.z < scale*1.8f;
+                bool visible=scale>.0001f && (drawCourt || drawRoom);
                 if(t.gameObject.activeSelf!=visible)t.gameObject.SetActive(visible);
                 if(!visible){taps[i]=default;continue;}
-                t.gameObject.layer=inCourt ? Realm.ScreenLayer : Realm.RoomLayer;
+                if(courtBodies[i])courtBodies[i].enabled=drawCourt;
+                if(roomBodies[i])roomBodies[i].enabled=drawRoom;
                 taps[i].Step(w.paused ? 0 : dt,p,scale,interactive ? left : null,interactive ? right : null);
                 Vector3 nudged=p+taps[i].Offset;
                 if(age<0)nudged.z=Mathf.Min(-.115f,nudged.z);
-                // Tighten to the throat of the vortex so the same body never
-                // hangs over the glass on both displays during the hand-off.
-                if(age>=0)scale=Mathf.Min(scale,Mathf.Abs(nudged.z)*.77f);
                 t.localPosition=nudged;
                 // The eyes acquire the other ghost just before the body turns.
                 float facing=GhostHouseFlight.Facing(i,Mathf.Max(0,clock-.16f),w.seat,w.size,age);
@@ -284,6 +323,15 @@ namespace BlackGate
                     if(direction.sqrMagnitude>1e-8f)
                         rotation=Quaternion.Slerp(rotation,Quaternion.FromToRotation(rotation*Vector3.up,direction.normalized)*rotation,
                             Mathf.SmoothStep(0,1,flight/.31f));
+                }
+                float inCourtTime=age-GhostHouseFlight.CrossAge(i);
+                if(inCourtTime>0)
+                {
+                    Vector3 viewer=w.eye-p;
+                    var glance=Quaternion.LookRotation(viewer,Vector3.up)*
+                        Quaternion.Euler(0,0,(i%2==0?-1:1)*(14+6*Mathf.Sin(4*inCourtTime)));
+                    float turn=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.07f,.48f,inCourtTime));
+                    rotation=Quaternion.Slerp(rotation,glance,turn);
                 }
                 t.localRotation=rotation;
                 float funnelStretch=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.44f,.76f,flight))

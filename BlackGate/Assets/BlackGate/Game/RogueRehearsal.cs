@@ -977,6 +977,83 @@ namespace BlackGate
             Application.Quit();
         }
 
+        static int PixelChange(Color32 a,Color32 b) =>
+            Mathf.Abs(a.r-b.r)+Mathf.Abs(a.g-b.g)+Mathf.Abs(a.b-b.b);
+
+        // Take controls without advancing the simulation or removing the portal, trails, other
+        // ghosts or courtyard. A body hidden behind an opaque portal produces no difference.
+        Vector2 CheckLandedVisitor(int slot,float age,Camera eye,RenderTexture target,Texture2D pixels)
+        {
+            var figure=gate.frame.Find("Lantern house visitors/Lantern spirit "+(slot+1));
+            Require(figure && figure.gameObject.activeInHierarchy,"court visitor root alive after crossing");
+            var court=figure.Find("Court half").GetComponent<MeshRenderer>();
+            var room=figure.Find("Room half").GetComponent<MeshRenderer>();
+            Require(court.enabled && !room.enabled && court.sharedMaterial==room.sharedMaterial,
+                "one continuous visitor is now wholly inside the monitor");
+            string id="visitor-"+(slot+1)+"-"+Mathf.RoundToInt(100*age).ToString("D3");
+            string path=Path.Combine(Evidence,id);
+            Color32[] Capture(Camera cam,string suffix)
+            {
+                ReadRoguePicture(cam,target,pixels);
+                File.WriteAllBytes(path+suffix+".png",pixels.EncodeToPNG());
+                return pixels.GetPixels32();
+            }
+            gate.Clip(1);
+            var normal=Capture(pcCam,"-monitor");
+            Color32[] empty,blankFace;
+            court.enabled=false;
+            try { empty=Capture(pcCam,"-without-body"); }
+            finally { court.enabled=true; }
+            // Move just this material's pair of analytic ink ovals wholly off the mesh.
+            // This controls for light streaks and dark courtyard details resembling eyes.
+            var cloth=court.sharedMaterial;
+            Vector4 eyes=cloth.GetVector("_Eyes");
+            cloth.SetVector("_Eyes",new Vector4(4,eyes.y,eyes.z,eyes.w));
+            try { blankFace=Capture(pcCam,"-without-eyes"); }
+            finally { cloth.SetVector("_Eyes",eyes); }
+            gate.Clip(-1);
+            var roomNormal=Capture(eye,"-room");
+            // Hide the shared transform so the comparison can detect a duplicate room draw.
+            figure.gameObject.SetActive(false);
+            Color32[] roomEmpty;
+            try { roomEmpty=Capture(eye,"-room-without-body"); }
+            finally { figure.gameObject.SetActive(true); }
+
+            int xMin=target.width,xMax=-1,yMin=target.height,yMax=-1,bodyPixels=0,roomChanged=0;
+            var eyeColumns=new int[target.width];
+            for(int y=0,n=0;y<target.height;y++)
+            for(int x=0;x<target.width;x++,n++)
+            {
+                if(PixelChange(roomNormal[n],roomEmpty[n])>24)roomChanged++;
+                if(PixelChange(normal[n],empty[n])>45)
+                {
+                    bodyPixels++;
+                    xMin=Mathf.Min(xMin,x); xMax=Mathf.Max(xMax,x);
+                    yMin=Mathf.Min(yMin,y); yMax=Mathf.Max(yMax,y);
+                }
+                int ink=blankFace[n].r-normal[n].r+blankFace[n].g-normal[n].g+blankFace[n].b-normal[n].b;
+                if(ink>80)eyeColumns[x]++;
+            }
+            // The two separated ovals should each contribute several dark output pixels.
+            int eyeGroups=0,groupSize=0,smallestEye=int.MaxValue;
+            for(int x=0;x<=target.width;x++)
+            {
+                if(x<target.width && eyeColumns[x]>0){groupSize+=eyeColumns[x];continue;}
+                if(groupSize>1){eyeGroups++;smallestEye=Mathf.Min(smallestEye,groupSize);}
+                groupSize=0;
+            }
+            int width=xMax-xMin+1,height=yMax-yMin+1;
+            var centre=new Vector2((xMin+xMax)*.5f,(yMin+yMax)*.5f);
+            string metrics=$"{id} {width}x{height} bodyPixels={bodyPixels} centre=({centre.x},{centre.y}) eyes={eyeGroups} smallestEyePixels={smallestEye} roomPixels={roomChanged}";
+            File.AppendAllText(Path.Combine(Evidence,"landed-visitors.txt"),metrics+Environment.NewLine);
+            Debug.Log("COURT VISITOR "+metrics);
+            Require(width>=32 && height>=40 && bodyPixels>=800 && bodyPixels>.31f*width*height,
+                "recognizable silhouette missing from the real PC camera: "+metrics);
+            Require(eyeGroups==2 && smallestEye>=3,"both distinct eyes must be visible on the monitor: "+metrics);
+            Require(roomChanged<=2,"a second copy stayed in the simulated room after crossing: "+metrics);
+            return centre;
+        }
+
         void CapturePortalViews()
         {
             var w=Snapshot();
@@ -996,22 +1073,7 @@ namespace BlackGate
                     stage.Apply(w,dt);
                     CompositeCourtCapture();
                 }
-                if(Arg("-gate-portal-film"))
-                {
-                    string film=Path.Combine(Evidence,"film");
-                    Directory.CreateDirectory(film);
-                    const int fps=24;
-                    for(int i=0;i<=Mathf.CeilToInt(5.7f*fps);i++)
-                    {
-                        StageAt((float)i/fps,1f/fps);
-                        string prefix=Path.Combine(film,i.ToString("D3"));
-                        gate.Clip(1); ReadRoguePicture(pcCam,target,pixels);
-                        File.WriteAllBytes(prefix+"-monitor.jpg",pixels.EncodeToJPG(92));
-                        gate.Clip(-1); ReadRoguePicture(eye,target,pixels);
-                        File.WriteAllBytes(prefix+"-room.jpg",pixels.EncodeToJPG(92));
-                    }
-                }
-                foreach(float age in new[]{.1f,.9f,1.55f,2.10f,2.65f,3.18f,3.8f,5.3f})
+                foreach(float age in new[]{.1f,.9f,1.55f,2.10f,2.65f,3.18f,3.8f,4.16f,4.65f,5.3f,6.45f})
                 {
                     StageAt(age,1/72f);
                     string prefix="portal-"+Mathf.RoundToInt(age*100).ToString("D3");
@@ -1030,20 +1092,78 @@ namespace BlackGate
                         Vector3 center=pcCam.WorldToViewportPoint(gate.frame.TransformPoint(aperture));
                         Vector3 rim=pcCam.WorldToViewportPoint(gate.frame.TransformPoint(aperture+Vector3.right*GhostHouseMouth.Radius(w.size)));
                         float x=center.x*target.width,y=center.y*target.height,radius=(rim.x-center.x)*target.width;
-                        int changed=0,inside=0;
+                        int changed=0,ring=0,occluded=0,core=0;
                         for(int j=0;j<target.height;j++)
                         for(int i=0;i<target.width;i++)
                         {
-                            if((i-x)*(i-x)+(j-y)*(j-y)>radius*radius)continue;
-                            ++inside;
-                            var a=withMouth[j*target.width+i]; var b=withoutMouth[j*target.width+i];
-                            if(Mathf.Abs(a.r-b.r)+Mathf.Abs(a.g-b.g)+Mathf.Abs(a.b-b.b)>18)++changed;
+                            float rr=((i-x)*(i-x)+(j-y)*(j-y))/(radius*radius);
+                            bool different=PixelChange(withMouth[j*target.width+i],withoutMouth[j*target.width+i])>18;
+                            if(rr<=.45f*.45f){core++;if(different)occluded++;}
+                            if(rr>=.80f*.80f && rr<=1.15f*1.15f){ring++;if(different)changed++;}
                         }
-                        Debug.Log($"COURT PORTAL at {age:F2}s changed {changed}/{inside} aperture pixels");
-                        Require(inside>200 && changed>inside*.40f,"PC portal visibly replaces the live court inside its measured mouth");
+                        Debug.Log($"COURT PORTAL at {age:F2}s ring changed {changed}/{ring}; clear centre {core-occluded}/{core}");
+                        Require(ring>200 && changed>ring*.40f && core>100 && occluded<core*.05f,
+                            "PC portal must have a visible rim and an open view into the live courtyard");
                     }
                     gate.Clip(-1);ReadRoguePicture(eye,target,pixels);
                     File.WriteAllBytes(Path.Combine(Evidence,prefix+"-room.png"),pixels.EncodeToPNG());
+                }
+                File.WriteAllText(Path.Combine(Evidence,"landed-visitors.txt"),"");
+                foreach(int slot in new[]{0,GhostHouseFlight.Count-1})
+                {
+                    float cross=GhostHouseFlight.CrossAge(slot);
+                    float first=cross+.50f,second=cross+(slot==0?.95f:1.25f);
+                    StageAt(first,1/72f);
+                    var before=CheckLandedVisitor(slot,first,eye,target,pixels);
+                    StageAt(second,1/72f);
+                    var after=CheckLandedVisitor(slot,second,eye,target,pixels);
+                    float distance=Vector2.Distance(before,after);
+                    Debug.Log($"COURT VISITOR {slot+1} travelled {distance:F1} monitor pixels after crossing");
+                    Require(distance>=13,"court visitor did not move visibly across the monitor after crossing");
+                }
+                if(Arg("-gate-portal-film"))
+                {
+                    string film=Path.Combine(Evidence,"film");
+                    Directory.CreateDirectory(film);
+                    const int fps=24;
+                    int count=1+Mathf.CeilToInt((RogueOpening.Duration+.05f)*fps);
+                    var monitor=RenderTexture.GetTemporary(target.width,target.height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+                    var preview=stage.preview;
+                    Require(preview!=null && !preview.root.Find("Archive preview scenery"),"measured screen without desktop scenery");
+                    var previousFeed=preview.screen.GetTexture("_MainTex");
+                    bool previousVisible=preview.root.gameObject.activeSelf;
+                    try
+                    {
+                        // In the simulation the actual monitor feed is a measured plane.
+                        // Room-side meshes occlude it in the same depth buffer.
+                        eye.fieldOfView=55;eye.aspect=(float)target.width/target.height;
+                        eye.backgroundColor=new Color(.025f,.030f,.042f,1);
+                        eye.transform.LookAt(gate.frame.position,gate.frame.up);
+                        preview.Show(true,monitor);
+                        string corners="";
+                        foreach(var uv in new[]{new Vector2(-.5f,.5f),new Vector2(.5f,.5f),new Vector2(.5f,-.5f),new Vector2(-.5f,-.5f)})
+                        {
+                            var p=eye.WorldToViewportPoint(gate.frame.TransformPoint(new Vector3(uv.x*w.size.x,uv.y*w.size.y,-.0012f)));
+                            corners+=System.FormattableString.Invariant($"{p.x:F7} {p.y:F7}")+Environment.NewLine;
+                        }
+                        File.WriteAllText(Path.Combine(film,"screen-quad.txt"),corners);
+                        for(int i=0;i<count;i++)
+                        {
+                            StageAt((float)i/fps,1f/fps);
+                            string prefix=Path.Combine(film,i.ToString("D3"));
+                            gate.Clip(1); ReadRoguePicture(pcCam,monitor,pixels);
+                            File.WriteAllBytes(prefix+"-monitor.jpg",pixels.EncodeToJPG(92));
+                            gate.Clip(-1); ReadRoguePicture(eye,target,pixels);
+                            File.WriteAllBytes(prefix+"-room.jpg",pixels.EncodeToJPG(92));
+                        }
+                    }
+                    finally
+                    {
+                        preview.Show(previousVisible,previousFeed);
+                        preview.screen.SetTexture("_MainTex",previousFeed);
+                        RenderTexture.ReleaseTemporary(monitor);
+                    }
+                    File.WriteAllText(Path.Combine(film,"timing.txt"),$"{fps} {count}");
                 }
             }
             finally
