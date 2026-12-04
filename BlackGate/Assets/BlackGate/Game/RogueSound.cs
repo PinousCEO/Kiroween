@@ -168,7 +168,7 @@ namespace BlackGate
             if (prev != null)
             {
                 var prevRun = prev.rogue;
-                if (prevRun != null)
+                if (prevRun != null && !ReferenceEquals(prevRun, run))
                 {
                     if (run.dryAt > prevRun.dryAt + 0.01f)
                         sound.Play(Sound.Clip.ManaDry, Vector3.zero, false, 0.6f);
@@ -194,7 +194,7 @@ namespace BlackGate
                     var pos = e.Position(now);
 
                     // Enemy appeared (spawned — moved from Empty to Inside)
-                    if (prevRun != null && i < prevRun.enemies.Length)
+                    if (prevRun != null && !ReferenceEquals(prevRun, run) && i < prevRun.enemies.Length)
                     {
                         var pe = prevRun.enemies[i];
                         if (pe != null && pe.state == RogueEnemyState.Empty && e.state == RogueEnemyState.Inside)
