@@ -10,6 +10,7 @@ namespace BlackGate
     public partial class BlackGateGame
     {
         QuestSurvey survey;
+        QuestPairingPad pairingPad;
         float feltHuntHit=-100;
         readonly GateWire idle = new GateWire { paused = true, casual = true };
 
@@ -25,14 +26,22 @@ namespace BlackGate
             stage = new StageView(gate, catalog, true, casualLaunch: true);
             try { link = new GateLink(true); } catch (Exception e) { Debug.LogWarning("BLACK GATE: LAN link unavailable: " + e.Message); }
             survey = new QuestSurvey(gate, cam, stage.kit);
+            if(link!=null) pairingPad=new QuestPairingPad(cam,link);
             survey.sample.reportsArenaReady=true;
         }
 
         void UpdateHeadset(float dt)
         {
+            if (pairingPad!=null && pairingPad.Tick())
+            {
+                survey.PauseForPairing();
+                link.Tick(survey.sample,null);
+                stage.Apply(idle,0);
+                return;
+            }
             bool connected = link != null && link.Fresh;
             if (connected && link.wire != null) survey.ShortSurvey = link.wire.rogueSurvey;
-            survey.Tick(connected, link == null ? "LAN link could not be opened" : connected ? "PC " + link.PeerAddress : "asking " + link.RouteCount + " routes on UDP " + GateLink.Port);
+            survey.Tick(connected ? link.wire : null,link?.TransportStatus ?? "PC link unavailable");
             link?.Tick(survey.sample, null);
             gate.Clip(-1);
             var remote = link?.wire;
@@ -89,15 +98,14 @@ namespace BlackGate
     }
 
     /// <summary>
-    /// First-run measurement with the right controller: the four lit corners of the monitor, then the points in the
-    /// real room where things are allowed to appear. Nothing is guessed: no automatic desk, ceiling or door.
-    /// B starts over. A tracking-origin change (recentre, guardian reset) also starts over, because every stored
-    /// point would otherwise be in the old frame.
+    /// Yonder finds the real screen from the headset camera. Fingers or a controller can measure the four corners
+    /// when automatic detection is unavailable. Recentring invalidates the result.
     /// </summary>
     public sealed class QuestSurvey
     {
         readonly GateBoundary gate;
         readonly Camera cam;
+        readonly QuestMonitorScan scan;
         readonly Vector3[] corners = new Vector3[4];
         readonly List<XRInputSubsystem> origins = new List<XRInputSubsystem>();
         readonly TextMesh guide;
@@ -105,6 +113,10 @@ namespace BlackGate
         readonly Transform[] edges = new Transform[4];
         int step;
         bool held, resetHeld;
+        bool cornerPinchHeld, consumeGesture, deskMeasured, awaitingMarkerClear;
+        int cornerHand=-1;
+        float nextDeskProbe, deskProbeUntil, measureAt, lastPcAt;
+        double suspendedAt=-1;
         bool selectionHeld, triggerHeld, gripHeld, switchButtonArmed;
         readonly bool[] switchPinchArmed=new bool[2];
         struct GripSource
@@ -227,10 +239,10 @@ namespace BlackGate
             float now = Time.unscaledTime;
             if (aimed && !pinch && forward.sqrMagnitude > .5f)
             { openFinger[index]=finger; openDirection[index]=forward; openAt[index]=now; }
-            if (raised && !pinch && !switching && strokes[index].Sample(handPos, sample.eye, now, out var thrust))
+            if (!consumeGesture && raised && !pinch && !switching && strokes[index].Sample(handPos, sample.eye, now, out var thrust))
             { castingHand = index; RecordStroke(palm, thrust); prefer = true; }
             if (!raised || pinch || switching) strokes[index].Reset();
-            if (pulls[index].Sample(handPos, sample.eye, now, pinch && raised))
+            if (!consumeGesture && pulls[index].Sample(handPos, sample.eye, now, pinch && raised))
             { sample.recallSerial++; castingHand = index; prefer = true; }
             if (prefer || pinch)
             {
@@ -249,17 +261,18 @@ namespace BlackGate
             "Touch the UPPER RIGHT corner",
             "Touch the LOWER LEFT corner",
             "Touch the LOWER RIGHT corner",
-            "Rest the controller on the DESK TOP",
+            "Touch the DESK TOP",
             "Sit as you will play, then press",
             "Point BEHIND your chair at free floor",
             "Point at free floor BESIDE the desk",
             "Point at the CEILING above your head",
-            "Rest the controller where something may LAND\n(on the floor or desk in front of you, not on yourself)",
+            "Touch a clear LANDING spot\n(on the floor or desk in front of you)",
         };
 
         public QuestSurvey(GateBoundary gate, Camera cam, Kit kit)
         {
             this.gate = gate; this.cam = cam;
+            scan=new QuestMonitorScan(gate,cam);
             var label = new GameObject("Survey instructions");
             label.transform.SetParent(cam.transform, false);
             label.transform.localPosition = new Vector3(0, -0.12f, 0.7f);
@@ -277,61 +290,178 @@ namespace BlackGate
             foreach (var o in origins) o.trackingOriginUpdated += OnOrigin;
         }
 
-        void OnOrigin(XRInputSubsystem o) { step = 0; sample.tracked = false; }
-        public void Dispose() { foreach (var o in origins) o.trackingOriginUpdated -= OnOrigin; }
+        void OnOrigin(XRInputSubsystem o)
+        {
+            if(Complete || step>0)Debug.Log("KIROWEEN monitor scan: tracking origin changed; measuring screen again");
+            RestartSurvey();
+        }
+        void RestartSurvey()
+        {
+            step=0; sample.tracked=false; sample.scanLevel=0; deskMeasured=false; deskProbeUntil=0;
+            cornerHand=-1; cornerPinchHeld=false; consumeGesture=true; awaitingMarkerClear=false;
+            outline.gameObject.SetActive(false);
+            scan.Reset();
+        }
+        public void PauseForPairing()
+        {
+            sample.tracked=false; sample.scanLevel=0; guide.text="";
+            tip.gameObject.SetActive(false);
+            if (!Complete && scan.Level>0) scan.Reset();
+        }
+        public void SuspendTracking()
+        {
+            if (suspendedAt<0) suspendedAt=Time.realtimeSinceStartupAsDouble;
+            sample.tracked=false; sample.scanLevel=0;
+            if (!Complete && scan.Level>0) scan.Reset();
+        }
+        public void Dispose()
+        {
+            foreach (var o in origins) o.trackingOriginUpdated-=OnOrigin;
+            scan.Dispose();
+        }
         public bool ShortSurvey { get; set; }
         int RequiredSteps => ShortSurvey ? 6 : Steps.Length;
         public bool Complete => step >= RequiredSteps;
 
-        public void Tick(bool connected, string linkState)
+        bool CornerInput(Transform origin,out Vector3 point,out bool pinched)
         {
+            point=default; pinched=false; bool available=false;
+            foreach(var subsystem in hands)
+            {
+                if(!subsystem.running) continue;
+                for(int i=0;i<2;i++)
+                {
+                    int id=i;
+                    var h=id==0 ? subsystem.rightHand : subsystem.leftHand;
+                    if(!h.isTracked || !h.GetJoint(XRHandJointID.IndexTip).TryGetPose(out var index) ||
+                       !h.GetJoint(XRHandJointID.ThumbTip).TryGetPose(out var thumb)) continue;
+                    var worldTip=origin.TransformPoint(index.position);
+                    if(!available){point=worldTip;available=true;}
+                    if(cornerHand>=0 && cornerHand!=id)continue;
+                    if(Vector3.Distance(index.position,thumb.position)<(cornerPinchHeld ? .040f : .024f))
+                    { point=worldTip;cornerHand=id;pinched=true;return true; }
+                }
+            }
+            cornerHand=-1;
+            return available;
+        }
+
+        void FinishScreen()
+        {
+            sample.scanLevel=0; consumeGesture=true; triggerHeld=true; selectionHeld=true;
+            awaitingMarkerClear=true;
+            sample.seat=gate.frame.InverseTransformPoint(cam.transform.position);
+            if (!ShortSurvey) { step=4; Outline(); return; }
+            // Room gameplay uses floating positions in display coordinates. This plane is explicitly estimated
+            // until physical desk hits agree; it is not presented as a real room surface.
+            sample.desk=new Vector3(0,-gate.size.y*.5f-.1f,-.16f);
+            deskProbeUntil=Time.unscaledTime+10f;
+            nextDeskProbe=Time.unscaledTime+.5f;
+            step=RequiredSteps;
+            Debug.Log("Monitor locked. Seat measured; using a provisional surface until matching desk depth samples.");
+        }
+
+        public void Tick(GateWire remote,string linkState)
+        {
+            bool connected=remote!=null;
+            // A temporary loss pauses play. After a sustained disconnection the attached display may have
+            // moved or changed. Recheck the actual screen as soon as the paired PC streams again.
+            if (connected && Complete && Time.unscaledTime-lastPcAt>5f) RestartSurvey();
+            if(connected) lastPcAt=Time.unscaledTime;
             var headDevice = InputDevices.GetDeviceAtXRNode(XRNode.Head);
             var hand = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
             bool valid = headDevice.TryGetFeatureValue(CommonUsages.isTracked, out var tracked) && tracked && Application.isFocused;
+            if(headDevice.TryGetFeatureValue(CommonUsages.userPresence,out var worn) && !worn) valid=false;
+            if(!valid) SuspendTracking();
+            else if(suspendedAt>=0)
+            {
+                if(Complete && Time.realtimeSinceStartupAsDouble-suspendedAt>5) RestartSurvey();
+                suspendedAt=-1;
+            }
             bool triggerAvailable = hand.TryGetFeatureValue(CommonUsages.triggerButton, out var trigger);
             bool down = triggerAvailable && trigger;
             bool reset = hand.TryGetFeatureValue(CommonUsages.secondaryButton, out var b) && b;
-            if (reset && !resetHeld) { step = 0; outline.gameObject.SetActive(false); }
+            if (reset && !resetHeld) RestartSurvey();
             resetHeld = reset;
 
             var origin = cam.transform.parent;
             bool posed = hand.TryGetFeatureValue(CommonUsages.devicePosition, out var pos) & hand.TryGetFeatureValue(CommonUsages.deviceRotation, out var rot);
+            if(hand.TryGetFeatureValue(CommonUsages.isTracked,out var controllerIsTracked) && !controllerIsTracked)posed=false;
             Vector3 point = posed ? origin.TransformPoint(pos) : Vector3.zero;
             Vector3 aim = posed ? origin.TransformDirection(rot * Vector3.forward) : Vector3.forward;
-            tip.gameObject.SetActive(posed && !Complete);
-            tip.position = point;
+            // XR hands/subsystems can start after the scene. Discover them before first-run input is needed.
+            if(hands.Count==0 && Time.unscaledTime>=findHandsAt)
+            { SubsystemManager.GetSubsystems(hands); findHandsAt=Time.unscaledTime+1; }
+            if(origins.Count==0 && Time.unscaledTime>=measureAt)
+            {
+                measureAt=Time.unscaledTime+1;
+                SubsystemManager.GetSubsystems(origins);
+                foreach(var o in origins)o.trackingOriginUpdated+=OnOrigin;
+            }
 
             string problem = null;
-            if (!Complete && down && !held && valid && posed)
+            if (step==0 && !scan.Manual)
+            {
+                if(scan.Tick(valid,remote)) FinishScreen();
+                sample.scanLevel=scan.Level;
+            }
+            bool manual=!Complete && (scan.Manual || step>=4);
+            bool pinch=false;
+            Vector3 fingertip=default;
+            bool handPose=manual && CornerInput(origin,out fingertip,out pinch);
+            bool useFinger=handPose && pinch;
+            bool record=(useFinger && !cornerPinchHeld) || (posed && down && !held);
+            Vector3 measurement=useFinger ? fingertip : point;
+            tip.gameObject.SetActive(manual && (handPose || posed));
+            tip.position=handPose && !down ? fingertip : point;
+            if (manual && record && valid && connected)
             {
                 Vector3 headWorld = cam.transform.position;
-                if (step < 4) corners[step] = point;
+                if (step < 4) corners[step] = measurement;
                 if (step == 3)
                 {
-                    if (!gate.Calibrate(corners[0], corners[1], corners[2], corners[3], headWorld)) { step = 0; held = down; guide.text = "Those four points are not a rectangle facing you.\nMeasure the lit corners again."; return; }
-                    Outline();
+                    if (!gate.Calibrate(corners[0], corners[1], corners[2], corners[3], headWorld))
+                    {
+                        step=0; held=down; cornerPinchHeld=pinch;
+                        guide.text="Those points don't match a screen facing you.\nStart again at the upper left.";
+                        return;
+                    }
+                    FinishScreen();
                 }
-                Vector3 local = gate.frame.InverseTransformPoint(point);
-                Vector3 head = gate.frame.InverseTransformPoint(headWorld);
-                float floor = sample.desk.y - 0.74f;
-                switch (step)
+                else
                 {
-                    case 4: sample.desk = local; break;
-                    case 5: sample.seat = head; break;
-                    case 6: sample.behind = Floor(headWorld, aim, floor, 1.4f); if (Vector3.Distance(Flat(sample.behind), Flat(sample.seat)) < 0.7f) problem = "Too close to you. Point further back."; break;
-                    case 7: sample.watch = Floor(headWorld, aim, floor, 1.2f); if (Vector3.Distance(Flat(sample.watch), Flat(sample.seat)) < 0.6f) problem = "Too close to you. Point further to the side."; break;
-                    case 8: sample.ceiling = gate.frame.InverseTransformPoint(headWorld + aim.normalized * 1.1f); if (sample.ceiling.y < sample.seat.y + 0.5f) problem = "Aim higher, at the ceiling above you."; break;
-                    case 9: sample.landing = local; if (Vector3.Distance(Flat(sample.landing), Flat(sample.seat)) < 0.35f) problem = "Too close to your body. Choose a point further in front."; break;
+                    Vector3 local = gate.frame.InverseTransformPoint(measurement);
+                    Vector3 head = gate.frame.InverseTransformPoint(headWorld);
+                    Vector3 direction = useFinger ? (measurement-headWorld).normalized : aim;
+                    float floor = sample.desk.y - 0.74f;
+                    switch (step)
+                    {
+                        case 4: sample.desk = local; break;
+                        case 5: sample.seat = head; break;
+                        case 6: sample.behind = Floor(headWorld, direction, floor, 1.4f); if (Vector3.Distance(Flat(sample.behind), Flat(sample.seat)) < 0.7f) problem = "Too close to you. Point further back."; break;
+                        case 7: sample.watch = Floor(headWorld, direction, floor, 1.2f); if (Vector3.Distance(Flat(sample.watch), Flat(sample.seat)) < 0.6f) problem = "Too close to you. Point further to the side."; break;
+                        case 8: sample.ceiling = gate.frame.InverseTransformPoint(headWorld + direction * 1.1f); if (sample.ceiling.y < sample.seat.y + 0.5f) problem = "Aim higher, at the ceiling above you."; break;
+                        case 9: sample.landing = local; if (Vector3.Distance(Flat(sample.landing), Flat(sample.seat)) < 0.35f) problem = "Too close to your body. Choose a point further in front."; break;
+                    }
+                    if (problem == null) step++;
                 }
-                if (problem == null) step++;
             }
             held = down;
+            cornerPinchHeld=pinch;
             if (Complete && outline.gameObject.activeSelf) outline.gameObject.SetActive(false);
-            guide.text = problem ?? (!Complete ? "ROOM SURVEY  " + (step + 1) + " / " + RequiredSteps + "\n" + Steps[step] + "\nRight trigger: record      B: start over"
-                : connected ? "" : "Looking for BLACK GATE on this network...\nStart the PC game. It links by itself.\n" + linkState);
-            if (!Complete) guide.text += "\n" + (connected ? "linked: " : "") + linkState;
+            if (awaitingMarkerClear && connected && remote.scanLevel==0) awaitingMarkerClear=false;
+            guide.text = !connected ? "Open the game on your PC.\n"+linkState
+                : problem ?? (Complete ? (awaitingMarkerClear ? "Screen found." : "") : manual ? (step<4 ? scan.Guide+"\n":"") + Steps[step] +
+                    "\nPinch at the point, or press the controller trigger."
+                    : scan.Guide);
+            if (Complete && valid && connected && !deskMeasured && Time.unscaledTime<deskProbeUntil && Time.unscaledTime>=nextDeskProbe)
+            {
+                nextDeskProbe=Time.unscaledTime+.5f;
+                if (scan.DeskPoint(out var desk))
+                { sample.desk=desk; deskMeasured=true; Debug.Log("Monitor survey: physical desk depth confirmed."); }
+            }
             sample.size = gate.size;
-            sample.tracked = valid && Complete;
+            sample.tracked = valid && Complete && !awaitingMarkerClear;
             sample.eye = gate.frame.InverseTransformPoint(cam.transform.position);
             sample.forward = gate.frame.InverseTransformDirection(cam.transform.forward);
             // the right controller is the torch and the hand the Imitator copies
@@ -353,13 +483,8 @@ namespace BlackGate
             if(sample.tracked && posed && switchButton && switchButtonArmed)SwitchSpell();
             switchButtonArmed=sample.tracked && posed && !switchButton;
             bool pinched = false;
-            if(sample.tracked && posed && down && !triggerHeld) RecordStroke(sample.hand,sample.handForward);
+            if(sample.tracked && posed && down && !triggerHeld && !consumeGesture) RecordStroke(sample.hand,sample.handForward);
             triggerHeld=down;
-            if(hands.Count==0 && Time.unscaledTime>=findHandsAt)
-            {
-                SubsystemManager.GetSubsystems(hands);
-                findHandsAt=Time.unscaledTime+1;
-            }
             bool sampled=false;
             foreach (var subsystem in hands)
             {
@@ -374,7 +499,8 @@ namespace BlackGate
             if (!sampled)
                 for (int i = 0; i < 2; i++) { strokes[i].Reset(); pulls[i].Reset(); switchPinchArmed[i]=false; }
             UpdateGrip();
-            bool select = Complete && valid && (down || pinched);
+            if (consumeGesture && !down && !pinched) consumeGesture=false;
+            bool select = sample.tracked && !consumeGesture && (down || pinched);
             if (select && !selectionHeld)
             {
                 sample.selectSerial++;

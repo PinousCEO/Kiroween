@@ -247,14 +247,19 @@ namespace BlackGate
             catch (Exception e) { Debug.LogWarning("BLACK GATE: save failed: " + e.Message); }
         }
 
-        void OnApplicationPause(bool p) { if (p && !headset) { Save(); } }
+        void OnApplicationPause(bool p)
+        {
+            if (!p) return;
+            if (headset) survey?.SuspendTracking(); else Save();
+        }
         void OnApplicationQuit() { Save(); }
 
         void OnDestroy()
         {
+            if (markerTexture) Destroy(markerTexture);
             ReleaseCourtOverlay();
             RenderPipelineManager.beginCameraRendering -= BeforeCamera;
-            link?.Dispose(); survey?.Dispose(); stage?.Dispose(); ui?.Dispose(); glassPane?.Dispose(); sound?.Dispose();
+            pairingPad?.Dispose(); link?.Dispose(); survey?.Dispose(); stage?.Dispose(); ui?.Dispose(); glassPane?.Dispose(); sound?.Dispose();
             if (rehearsalKeyboard != null && rehearsalKeyboard.added) InputSystem.RemoveDevice(rehearsalKeyboard);
             if (monitorPicture) monitorPicture.Release();
             if (feedCam) feedCam.targetTexture = null;
@@ -282,7 +287,8 @@ namespace BlackGate
 
             bool typing = ui.TextFocused;
             if (devMode && Press(Key.F1)) devOpen = !devOpen;
-            if (Press(Key.Escape)) { if (devOpen) devOpen = false; else paused = !paused; }
+            bool scanning = UpdateMonitorMarker();
+            if (!scanning && Press(Key.Escape)) { if (devOpen) devOpen = false; else paused = !paused; }
             if (!typing && !CasualStage && !RelayOffline && Press(Key.Tab)) chatOpen = !chatOpen;
             ReadHead(dt, typing);
 
@@ -552,6 +558,9 @@ namespace BlackGate
         {
             var w = new GateWire
             {
+                scanLevel = drawnMarker, scanDismissed = markerDismissed,
+                scanWidthM = monitorMetres.x, scanHeightM = monitorMetres.y,
+                scanAspect = Screen.height > 0 ? (float)Screen.width / Screen.height : 0,
                 version = s.version, paused = Frozen, time = s.time, cell = s.page == Page.Reverse ? Mathf.Min(s.reverseIndex, Subject.Count - 1) : s.active,
                 rogueSurvey = rogueLaunch || s.cue == Cue.RogueRun,
                 draftFocus = s.cue == Cue.RogueRun ? RogueAimedCard : -1,
@@ -589,18 +598,9 @@ namespace BlackGate
         public string Hint => hint;
         public bool Live => live;
         bool simChosen;
-        string addresses;
         /// <summary>What the top bar and the pause screen say about the headset.</summary>
         public string LinkLabel => !live ? story.T("mode.sim") : link != null && link.Fresh ? "QUEST LINKED" : "WAITING FOR QUEST";
-        public string LinkDetail
-        {
-            get
-            {
-                if (addresses == null) addresses = string.Join("  /  ", GateLink.LocalAddresses());
-                string state = link == null ? "LAN link could not be opened" : link.Fresh ? "headset linked from " + link.PeerAddress : "no headset heard yet";
-                return "QUEST LINK   this PC: " + (addresses.Length > 0 ? addresses : "no network") + "   UDP " + GateLink.Port + "   //   " + state;
-            }
-        }
+        public string LinkDetail => link == null ? "Quest connection unavailable" : link.TransportStatus;
         public bool Paused { get => paused; set => paused = value; }
         public bool DevMode => devMode;
         public bool DevOpen { get => devOpen; set => devOpen = value; }
@@ -627,7 +627,7 @@ namespace BlackGate
         public bool Observed => gaze.seen;
         public float Lean => head.eye.x - head.seat.x;
         public string DebugLine => string.Format("{0:F1} ms   {1}   tracked {2}   observed {3}   v{4}   cue {5} {6:F1}s   page {7}   link {8}",
-            frameMs, live ? "LAN" : "SIM", Tracked, gaze.seen, s.version, s.cue, s.cueTime, s.page, link != null && link.Fresh ? "fresh" : "none");
+            frameMs, live ? "QUEST" : "SIM", Tracked, gaze.seen, s.version, s.cue, s.cueTime, s.page, link != null && link.Fresh ? "fresh" : "none");
 
         public void ToggleLive()
         {

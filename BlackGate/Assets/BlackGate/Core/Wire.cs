@@ -32,6 +32,7 @@ namespace BlackGate
         public Vector3 selectOrigin, selectDirection;
         public int selectSerial, castSerial, recallSerial, spellSwitchSerial;
         public bool reportsArenaReady;
+        public int scanLevel; // Yonder monitor search. Zero hides the marker.
         public int readyArenaSeed;
         // One sequence per physical press. Its release pose survives dropped UDP samples.
         public int gripSequence;
@@ -80,6 +81,9 @@ namespace BlackGate
         public double echo, hostTime;
         public int version;
         public bool paused;
+        public int scanLevel; // Last marker brightness drawn on the physical game display.
+        public bool scanDismissed;
+        public float scanWidthM, scanHeightM, scanAspect;
         public float time;                       // unpaused session clock
         public int cell = -1;                    // cell shown on the PC, -1 while on the site
         public int view;                         // View

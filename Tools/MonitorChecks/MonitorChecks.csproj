@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseSharedCompilation>false</UseSharedCompilation>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../BlackGate/Assets/BlackGate/Display/ScreenFinder.cs" Link="Production/ScreenFinder.cs" />
+    <Compile Include="../../BlackGate/Assets/BlackGate/Game/QuestMonitorScan.cs" Link="Production/QuestMonitorScan.cs" />
+  </ItemGroup>
+</Project>
