@@ -2,6 +2,8 @@
 
 기본 게임은 실제 모니터를 마법 전투의 경계로 사용하는 할로윈 MR 로그라이크입니다. 매 런에서 무작위로 제시한 카드 세 장 중 한 장을 고릅니다. 손을 들어 짧게 뻗으면 손바닥에서 출발한 주문이 모니터 안으로 넘어가 유령, 잭오랜턴, 모자 쓴 망령을 맞힙니다.
 
+[게임 흐름 20초 보기](QA/LanternGarden/windows-run.mp4) · [원래 안뜰과 새 조명 비교](QA/LanternGarden/court-comparison.jpg)
+
 - 엔진: Unity 6000.3.13f1 / URP 17.3 (Forward+) / OpenXR + Meta OpenXR / AR Foundation
 - Unity 프로젝트: `BlackGate/`, 게임 코드: `BlackGate/Assets/BlackGate/`
 - 로그라이크의 이전 Windows 검수 캡처는 `QA/RogueRun/`에 있습니다. [첫 카드 선택](QA/RogueRun/draft-1.jpg) · [보스전 승리](QA/RogueRun/victory.jpg)
