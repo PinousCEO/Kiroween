@@ -1,5 +1,9 @@
 using UnityEngine;
 
+#if UNITY_EDITOR
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Assembly-CSharp-Editor")]
+#endif
+
 namespace BlackGate
 {
     sealed partial class LanternCourt
@@ -40,7 +44,7 @@ namespace BlackGate
                     float age = now - cast.at;
                     float afterArrival = age - cast.travel;
                     if (age < 0 || afterArrival >= .26f || !RogueRun.CrossesGlass(cast.from, cast.to, glass)) continue;
-                    var tip = Vector3.Lerp(cast.from, cast.to, age / cast.travel);
+                    var tip = Vector3.Lerp(cast.from, cast.to, Mathf.Clamp01(age / cast.travel));
                     float power = afterArrival <= 0 ? 1 : (cast.hit ? 1.55f : 1) *
                         (1 - Mathf.SmoothStep(0, 1, afterArrival / .26f));
                     light.Consider(tip, cast.spell, power, .54f);

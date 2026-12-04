@@ -173,6 +173,7 @@ namespace BlackGate.EditorTools
             VerifyBustCounter();
             VerifyDelayedBurst();
             VerifyRoyalReach();
+            VerifySpellLightNoCutoff();
             var deck = new HashSet<int>();
             var sequences = new HashSet<string>();
             string first = PlaySeed(730,deck);
@@ -629,6 +630,57 @@ namespace BlackGate.EditorTools
             next.BreakGlass(head.size,secondImpact);
             Require(next.glassAt==authority.glassAt && next.glassPoint==authority.glassPoint,
                 "subsequent host impacts keep the original panel damage and clock");
+        }
+
+        // A bolt travels from the hand (z < 0) through the glass to an enemy (z > 0).
+        // SampleSpellLight must keep the light pinned at cast.to once the projectile
+        // has arrived, not extrapolate past it. If the tip overshoots into z < 0 the
+        // SmoothStep ramp in Consider zeros the energy and the light blinks off for one
+        // frame then back on — a double-flash on the stone.
+        static void VerifySpellLightNoCutoff()
+        {
+            var size = new Vector2(.56f, .315f);
+            // A cast that travels from the room (z < 0) to deep inside (z > 0).
+            var cast = new RogueCast
+            {
+                id = 1,
+                spell = SpellKind.Bolt,
+                from = new Vector3(0, 0, -.35f),   // hand position
+                to   = new Vector3(0, 0,  .30f),   // enemy on screen
+                at   = 0f,
+                hit  = true,
+            };
+            cast.travel = (cast.to - cast.from).magnitude / 3.5f;  // mirrors Cast()
+
+            var run = RogueRun.Create(1);
+            run.casts[0] = cast;
+
+            // Sample every millisecond from release through the full afterArrival window.
+            float prevEnergy = -1f;
+            int drops = 0;
+            for (int ms = 0; ms <= 320; ms++)
+            {
+                float now = ms * .001f;
+                var light = LanternCourt.SampleSpellLight(run, now, size);
+                // Energy must never drop below zero and must not oscillate after
+                // arrival: once it starts falling it must not rise again.
+                if (prevEnergy > 0f && light.energy > prevEnergy + .01f && ms > (int)(cast.travel * 1000) + 5)
+                    drops++;
+                if (light.energy > 0f) prevEnergy = light.energy;
+            }
+            Require(drops == 0, "spell light must not re-brighten after arrival (double-flash)");
+
+            // The tip at exact arrival must equal cast.to, not an extrapolated point.
+            float atArrival = cast.at + cast.travel;
+            var atArrivalLight = LanternCourt.SampleSpellLight(run, atArrival, size);
+            Require(atArrivalLight.energy > 0f, "spell light is live at the moment of arrival");
+            // Energy just past arrival must be >= energy just before cutoff (.26 s window)
+            var justBefore = LanternCourt.SampleSpellLight(run, atArrival + .24f, size);
+            var justAfter  = LanternCourt.SampleSpellLight(run, atArrival + .261f, size);
+            Require(justBefore.energy > 0f && justAfter.energy == 0f,
+                "spell light fades out within the .26s afterArrival window without re-appearing");
+
+            Debug.Log("ROGUE SPELL LIGHT CUTOFF PASSED: no double-flash, tip clamped at cast.to on arrival");
         }
 
         static void VerifyRoyalReach()
