@@ -8,7 +8,7 @@
 
 | 구간 | 플레이어가 하는 일과 화면에 나타나는 결과 | 확인할 소스 |
 | --- | --- | --- |
-| 시작과 보정 | PC가 05번 초롱 유령 타이틀을 먼저 띄운다. Quest에서는 실제 방을 보면서 모니터와 기준점을 지정한다. 최초 보정 또는 재접속에 걸리는 시간에는 전투가 진행되지 않는다. | [PC 시작](../BlackGate/Assets/BlackGate/Game/RogueBootPlate.cs) · [Quest 루프](../BlackGate/Assets/BlackGate/Game/Headset.cs) |
+| 시작과 보정 | PC가 05번 초롱 유령 타이틀을 먼저 띄운다. Quest를 착용하고 게임 모니터 전체를 잠시 바라본다. 헤드셋 카메라가 화면을 찾으면 시작 버튼을 선택할 수 있다. 최초 보정 또는 재접속에 걸리는 시간에는 전투가 진행되지 않는다. | [PC 시작](../BlackGate/Assets/BlackGate/Game/RogueBootPlate.cs) · [Quest 루프](../BlackGate/Assets/BlackGate/Game/Headset.cs) |
 | 유령의 집 타이틀 | 모니터에는 START RUN이 보이고, 연결·보정을 끝낸 Quest에는 앉은 위치를 둘러싼 유령 네 마리가 보인다. 시작 버튼을 가리켜 핀치하거나 트리거로 시작한다. PC 모의 모드에서는 클릭·Space도 사용할 수 있다. | [선택된 타이틀](../Art/References/GhostHouse-05/title-source.png) · [방 안의 유령](../BlackGate/Assets/BlackGate/World/GhostHouseVisitors.cs) |
 | 첫 선택 | 시작 입력 후 타이틀이 전투 안뜰로 이어지고 작은 불빛이 모인다. 세 불빛이 다른 시각에 유리를 통과해 방 쪽 카드에 닿는다. 오프닝이 끝난 후 한 장을 가리켜 핀치하거나 트리거를 누른다. PC 모의 입력은 1·2·3이다. | [오프닝과 경로](../BlackGate/Assets/BlackGate/World/RogueOpening.cs) · [입체 카드와 선택 영역](../BlackGate/Assets/BlackGate/World/RogueDraft.cs) |
 | 웨이브 1~3 | 각 웨이브 앞에서 카드 세 장 중 하나를 선택한다. 이전에 배운 주문을 다시 선택하면 랭크가 오른다. 공격과 회수에 마나를 쓰며 유령·호박·망령을 5명, 7명, 9명씩 처치한다. 적이 실제 방에 넘어오면 피해를 받거나 주문으로 되돌려 보낼 수 있다. | [추첨·전투·런 상태](../BlackGate/Assets/BlackGate/Game/RogueGame.cs) · [양쪽 공간의 적중 처리](../BlackGate/Assets/BlackGate/Game/RogueRealmCombat.cs) |
@@ -43,13 +43,30 @@ HTML은 게임의 비행 경로와 시간을 옮긴 모션 시안이다. 모니�
 
 ## 무엇을 어디까지 검증했나
 
-최신 [Quest APK](../Builds/Quest/BlackGate.apk)는 150,505,678바이트이며 SHA-256은 `135e3b9e69ebfe5ccd5f052de3fc9498dbc0a2ea2e340241c6d6dd4a4146583a`다. Unity Android ARM64 빌드는 오류 0개로 종료됐다. 패키지 ID `com.pinous.blackgate.quest`, 최소 API 32·대상 API 34, OpenXR·핸드 트래킹 라이브러리, 패스스루 기능, 기존 APK와 동일한 서명 인증서를 검사했다. IL2CPP 메타데이터에서 `RogueRun`, `RogueOpening`, `RogueDraft`, `SoulBombs`, `RoyalWarden`을 확인했다.
+### Yonder 연결과 화면 감지
+
+**현재 Quest 3 배포본**은 150,601,284바이트이며 SHA-256은 `259073b61c5e23f84b0751530cb16320409c89689548b27cc87892dd31756ad6`이다. ARM64 네이티브 링크 결과, 카메라·공간 데이터·패스스루 선언, Unity 에셋 85개와 기존 서명 인증서를 확인했다. 최종 Gradle 빌드는 114개 작업으로 성공했다. `adb install -r` 후 실제 Quest 안의 APK 해시도 일치했다. [현재 APK](../Builds/Quest/BlackGate.apk)
+
+Windows 정식 빌드에 화면 종횡비가 맞지 않는 치수를 버리는 수정을 반영했다. 관리 어셈블리의 4,570개 항목에서 바뀐 함수는 `GameDisplaySize` 하나였다.
+
+- 배포 Windows 게임 창을 Windows 설정의 디스플레이 2번에 띄우고 테두리 없는 1920×1080 창이 정확히 화면 네 모서리에 맞는지 Win32로 확인했다. 같은 게임과 실제 Quest 3의 Android 셸 사이에서 USB WebSocket 연결을 열고 추적 대기 입력을 보냈다. 게임 상태 46개가 헤드셋으로 돌아왔으며 화면 크기는 598×336mm, 종횡비는 1.7778이었다. 이 검사는 헤드셋 앱의 실제 카메라 입력을 포함하지 않는다.
+- 이 PC의 이더넷과 Quest의 Wi-Fi는 서로 다른 서브넷이다. Quest에서 PC의 LAN 주소로 보낸 무선 TCP 연결은 시간 초과였다. 실제 Wi-Fi 플레이는 같은 공유기에서 별도 확인이 필요하다.
+- 연결한 Quest 3의 Android 셸에서 USB 역방향 포트로 Windows에 메시지를 보내고, 같은 소켓으로 PC의 응답을 받았다. 게임용 TCP 47610의 USB 매핑도 기기에서 확인했다.
+- Unity에 포함된 Mono에서 WebSocket 클라이언트와 호스트를 실행했다. 머리 데이터와 22KB 상태의 양방향 전송, 인증 전 입력 거부, 틀린 PIN, 최초 페어링, 저장한 토큰으로 재접속, 다른 프로그램 비컨 무시를 검사했다. `python Tools/test_yonder_session.py`로 반복할 수 있다.
+- Windows 게임에 PC 모의 헤드셋을 붙여 확인하려면 Python과 Node.js 22 이상에서 `python Tools/fake_headset.py`를 실행한다. 기본 대상은 로컬 PC다. 무선 발견과 인증은 `--discover --pair`, 게임 모니터에 보정용 색면을 실제로 띄우는 검사는 `--marker`를 사용한다.
+- Yonder 원본과 동일한 화면 검출기로 합성 영상 8건을 검사했다. Quest 보정 로직은 PC 색면 표시 확인, 서로 다른 프레임 세 장의 일치, 움직임, 깊이 데이터 부재, 취소 및 권한 거부 등 11개 조건을 별도로 통과했다. `dotnet run --project Tools/MonitorChecks -c Release`로 19개 검사를 재현할 수 있다. 실제 방에서의 오차와 정합은 착용 검수 항목이다.
+
+### 기존 배포본 기록
+
+USB 자동 인식 도입 전 APK는 150,505,678바이트이며 SHA-256은 `135e3b9e69ebfe5ccd5f052de3fc9498dbc0a2ea2e340241c6d6dd4a4146583a`다. Unity Android ARM64 빌드는 오류 0개로 종료됐다. 패키지 ID `com.pinous.blackgate.quest`, 최소 API 32·대상 API 34, OpenXR·핸드 트래킹 라이브러리, 패스스루 기능, 기존 APK와 동일한 서명 인증서를 검사했다. IL2CPP 메타데이터에서 `RogueRun`, `RogueOpening`, `RogueDraft`, `SoulBombs`, `RoyalWarden`을 확인했다.
+
+Quest 3에서 USB 디버깅 승인을 받은 뒤 `adb install -r`로 설치했다. 헤드셋의 패키지 관리자에서 버전 0.1.0(코드 1)을 확인했고 기기 내 `base.apk`의 SHA-256이 배포 파일과 일치했다. 라이브러리에 표시되는 이름은 **Don't Look Away**다. 시스템 대화상자가 닫힌 뒤 실제 기기에서 Unity 앱이 열리고 OpenXR 세션이 `XR_SESSION_STATE_FOCUSED`에 도달했다.
 
 기존 Gradle 캐시에는 PC 안뜰용 텍스처 8개가 남아 있었다. 새 Quest 플레이어가 생성한 데이터 목록과 대조해 이 8개를 제외하고 Gradle로 다시 패키징했다. 최종 APK의 나머지 639개 엔트리는 모두 첫 Unity 빌드와 SHA-256이 같았다. `python Tools/check_court_assets.py --apk Builds/Quest/BlackGate.apk`로 배포 파일에 해당 텍스처가 없음을 다시 검사할 수 있다. 패키징 뒤 편집한 타이틀 및 주문 조명 소스는 이 APK와 Windows 배포본의 검증 범위에서 제외한다.
 
 | 대상 | 결과와 범위 |
 | --- | --- |
-| 현재 Windows 플레이어 | 최종 Unity 빌드의 배포 파일 197개를 대조했고 달라진 9개의 SHA-256을 확인했다. 비표시 Windows 데스크톱에서 D3D11 WARP로 1,541 게임 프레임을 실행했다. 세 번의 드래프트, 세 웨이브와 적 21마리, 마나를 쓰는 현실 적 회수, 보스의 피격·회피·승리, 재도전 패배와 추적 복구를 통과했다. 같은 PC의 헤드셋 모의 클라이언트가 UDP 스냅샷 1,459개를 수신했다. 손과 머리 입력은 모의했다. [최종 실행 결과](LanternGarden/windows-run.txt) · [첫 주문](LanternGarden/windows-first-cast.mp4) · [모니터 카메라](LanternGarden/windows-monitor.jpg) |
+| USB 자동 인식 도입 전 Windows 플레이어 | 최종 Unity 빌드의 배포 파일 197개를 대조했고 달라진 9개의 SHA-256을 확인했다. 비표시 Windows 데스크톱에서 D3D11 WARP로 1,541 게임 프레임을 실행했다. 세 번의 드래프트, 세 웨이브와 적 21마리, 마나를 쓰는 현실 적 회수, 보스의 피격·회피·승리, 재도전 패배와 추적 복구를 통과했다. 같은 PC의 헤드셋 모의 클라이언트가 UDP 스냅샷 1,459개를 수신했다. 손과 머리 입력은 모의했다. [최종 실행 결과](LanternGarden/windows-run.txt) · [첫 주문](LanternGarden/windows-first-cast.mp4) · [모니터 카메라](LanternGarden/windows-monitor.jpg) |
 | Quest 렌더 경로의 Windows 검사 | 640×360에서 손바닥 주문이 유리에 걸쳐 있는 순간 모니터 쪽에 598픽셀, 방 쪽에 1,853픽셀이 추가됐다. 양쪽 눈의 방 전용 레이어 검사를 통과했다. 저장한 모의 좌안에서는 136,883픽셀(59.4%)이 투명해 안뜰 대신 패스스루가 합성될 자리가 남았다. [모의 좌안과 세 장의 카드](LanternGarden/simulated-card-layer.png) · [보스가 유리를 지나는 순간](LanternGarden/windows-boss.jpg) |
 | 전투 안뜰 | 초반 돌다리와 고딕 회랑을 되살리고 원래 모니터 카메라에서 세 번 촬영했다. 첫 버전에서 돌 전체에 번지던 자줏빛을 줄였다. 두 번째에서 달과 구름이 따로 뜨고 왼쪽 탑에 하늘색 틈이 보이는 문제를 찾아 세 번째에서 수정했다. 석회암 줄눈, 금속 초롱과 돌의 질감이 보이는 구도에서 창유리와 난간에만 색을 더했다. [같은 시점의 전후 비교](LanternGarden/court-comparison.jpg) · [Windows 전투 영상](../Art/References/GhostHouse-05/courtyard-wave.mp4) |
 | 모니터 안의 깊이 | 게임 시계를 고정하고 모의 눈을 오른쪽으로 6.5cm 옮겨 같은 안뜰을 다시 렌더했다. 두 사진을 폭 800픽셀로 맞춘 뒤 명암 패턴을 대조하면 가까운 초롱이 46픽셀, 그 뒤 초롱이 59픽셀, 원형창이 68픽셀, 가장 먼 아치가 73픽셀 옆으로 움직인다. 실물 모니터에서는 보정 오차까지 확인해야 한다. [정면](LanternGarden/windows-monitor.jpg) · [옆으로 기울인 시점](LanternGarden/windows-lean.jpg) |

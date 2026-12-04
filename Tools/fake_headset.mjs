@@ -92,6 +92,10 @@ function sampleGame(host, port) {
         if(lastState.scanDismissed===true) throw Error("The PC cancelled monitor finding.");
         if(lastState.scanWidthM>0 && lastState.scanHeightM>0) {
           markerWidth=lastState.scanWidthM; markerHeight=lastState.scanHeightM;
+          const measuredAspect = markerWidth / markerHeight;
+          if (values.marker && !(Math.abs(measuredAspect / lastState.scanAspect - 1) <= .05)) {
+            throw Error("PC physical display size disagrees with the rendered marker aspect.");
+          }
         }
         if(++matches<2) return;
         matches=0; step++;

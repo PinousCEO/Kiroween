@@ -2,6 +2,8 @@
 
 기본 게임은 실제 모니터를 마법 전투의 경계로 사용하는 할로윈 MR 로그라이크입니다. 매 런에서 무작위로 제시한 카드 세 장 중 한 장을 고릅니다. 손을 들어 짧게 뻗으면 손바닥에서 출발한 주문이 모니터 안으로 넘어가 유령, 잭오랜턴, 모자 쓴 망령을 맞힙니다.
 
+**MR 데모에는 Windows PC와 Quest 3가 함께 필요합니다.** Windows 게임은 모니터 안쪽을, Quest 앱은 실제 방 쪽을 그립니다. Unity 에디터 설치 없이 실행할 수 있습니다. 저장소에서 받을 때는 Git LFS로 빌드 파일까지 내려받고 `Builds/Windows` 폴더 전체를 유지하세요. [Windows 게임 파일](Builds/Windows) · [Quest APK](Builds/Quest/BlackGate.apk) · [USB로 시작하기](#quest-setup)
+
 [게임 흐름 20초 보기](QA/LanternGarden/windows-run.mp4) · [원래 안뜰과 새 조명 비교](QA/LanternGarden/court-comparison.jpg) · [Kiro IDE에서 이어서 만들기](KIRO.md)
 
 - 엔진: Unity 6000.3.13f1 / URP 17.3 (Forward+) / OpenXR + Meta OpenXR / AR Foundation
@@ -13,16 +15,16 @@
 - [플레이어 눈높이에서 본 네 유령 · 8초 영상](Art/References/GhostHouse-05/room-view.mp4)은 게임의 유령 메시와 좌표를 사용한 시뮬레이션입니다. 실제 방이 보일 영역은 회색으로 표시했습니다.
 - [유령의 집 시작 화면과 방 안 동선 · 9초 영상](Art/References/GhostHouse-05/title-visitors.mp4)에서 왼쪽은 모니터, 오른쪽은 실제 게임 좌표를 위에서 본 모습입니다. [선택한 05번 타이틀](Art/References/GhostHouse-05/title-source.png)
 - 첫 주문 세 장이 모니터에서 방으로 넘어오는 경로는 [카드 비행 시안](Art/References/MoonCourt/opening.html)에서 구간별로 볼 수 있습니다. [검수 기록](QA/roguelike-audit.md)
-- **실제 Quest에서는 아직 한 번도 실행하지 않았습니다.** 확인된 것/안 된 것은 [구현계획.md](구현계획.md) 4장
+- Quest 3에 최신 APK를 설치하고 기기 내 파일을 대조했습니다. 손 추적, 모니터 정합, 패스스루 전투는 착용 검수 항목입니다. [기기 검수 현황](QA/roguelike-audit.md)
 - [실행 및 검수 기록](QA/roguelike-audit.md) · [에셋 출처](ASSETS.md)
 
 ## 1. 바로 실행
 
-Windows와 Quest의 최신 빌드가 준비됐습니다. PC에서는 움직이는 05번 초롱 타이틀과 안뜰을, Quest에서는 방 안 유령·증강 카드와 주문을 렌더링합니다. 헤드셋으로 플레이할 때는 PC에서 `.\플레이.cmd`를 실행하고 아래의 연결과 보정을 진행합니다. 헤드셋 없이 보는 PC 모의 플레이는 `.\플레이.cmd pc`로 시작합니다. Quest APK의 서명과 패키지 구성을 확인했습니다. 실제 손 추적과 모니터 정합은 헤드셋에서 확인해야 합니다. [Quest APK](Builds/Quest/BlackGate.apk) · [검수 기록](QA/roguelike-audit.md)
+PC와 Quest를 USB 데이터 케이블로 연결하고 `플레이.cmd`를 더블클릭하세요. 런처가 승인된 Quest를 찾고, 설치된 APK를 비교한 뒤, 헤드셋을 착용하면 게임을 엽니다. 헤드셋으로 모니터 전체를 바라보면 PC가 잠시 색 표식을 표시해 실제 화면 위치를 찾습니다. PC만 사용하는 모의 플레이는 `.\플레이.cmd pc`로 시작합니다. [최초 연결 및 보정](#quest-setup) · [Quest APK](Builds/Quest/BlackGate.apk) · [기기 검수 기록](QA/roguelike-audit.md)
 
 | 환경 | 시작 방법 | 첫 조작 |
 |---|---|---|
-| 실제 모니터 + Quest | PC에서 `플레이.cmd`를 더블클릭하고 Quest 앱을 엽니다. 처음에는 모니터와 책상, 앉은 위치를 보정합니다. [최초 연결 및 보정](#quest-setup) | 모니터의 **START RUN**을 가리키고 핀치하거나 오른쪽 트리거를 누릅니다. 첫 주문은 이어서 나타난 MR 카드 세 장 중에서 고릅니다. |
+| 실제 모니터 + Quest | USB 디버깅을 허용한 Quest를 연결한 뒤 PC에서 `플레이.cmd`를 더블클릭합니다. 헤드셋을 쓰고 게임 모니터를 바라봅니다. [USB·Wi-Fi 연결](#quest-setup) | 모니터의 **START RUN**을 가리키고 핀치하거나 오른쪽 트리거를 누릅니다. 첫 주문은 이어서 나타난 MR 카드 세 장 중에서 고릅니다. |
 | Windows PC만 사용 | 프로젝트 폴더의 PowerShell에서 `.\플레이.cmd pc`를 실행합니다. | **START RUN**을 클릭하거나 Space로 시작합니다. 이어서 `1`·`2`·`3`으로 카드를 고르고 클릭으로 공격합니다. 방향키로 둘러보고 `Home`으로 모니터를 다시 봅니다. |
 
 한 런은 초롱 속 유령의 타이틀 화면, 첫 주문 선택, 세 웨이브의 마법 전투, 해골 왕 보스전, 승패 결과와 재도전으로 이어집니다. 승패 화면에는 처치 수(보스 포함 최대 22), 화면 안으로 돌려보낸 적 수, 회피한 보스 휘두르기 횟수, 습득한 주문 등급과 패시브가 표시됩니다. New Run으로 다시 시작하면 집계가 초기화됩니다.
@@ -155,35 +157,20 @@ Quest에서는 패스스루에 보이는 본인의 손으로 주문을 쏩니다
 
 ## 4. PC ↔ Quest 연결
 
-1. PC와 Quest를 서로 통신할 수 있는 네트워크에 연결합니다. PC에서 `플레이.cmd`를 실행합니다. 일시정지(`Esc`) 화면에서 PC 주소와 UDP 47631 연결 상태를 볼 수 있습니다.
-2. 개발자 모드를 켠 Quest를 데이터 전송용 USB 케이블로 연결합니다. 헤드셋에서 USB 디버깅을 허용하고 PC에서 `adb devices`에 `device`가 표시되는지 확인합니다. 저장소 루트에서 `adb install -r Builds/Quest/BlackGate.apk`를 실행한 뒤 헤드셋에서 게임을 엽니다. 게임 통신에는 같은 로컬 네트워크를 사용합니다.
-3. 오른손 컨트롤러를 실제로 켜진 화면의 좌상·우상·좌하·우하 모서리에 차례로 대고 트리거를 누릅니다. 다섯 번째는 책상 윗면, 여섯 번째는 평소처럼 앉은 위치입니다. 추적과 보정이 준비되면 런이 시작됩니다.
+**USB로 시작하는 방법**
 
-Windows 방화벽이 연결을 막으면 프로젝트 폴더에서 관리자 PowerShell로 다음 명령을 한 번 실행합니다. 이미 이 실행 파일에 대한 수신 규칙이 있으면 그대로 사용합니다.
+1. 개발자 모드를 켠 Quest를 데이터 전송용 USB 케이블로 PC에 연결하고, 처음 나타나는 USB 디버깅 요청을 헤드셋에서 허용합니다. Windows에 Android SDK Platform-Tools 또는 Unity Android 모듈이 설치돼 있어야 합니다.
+2. PC에서 `플레이.cmd`를 더블클릭하면 Windows 주 모니터를 사용합니다. Windows 디스플레이 설정에 표시된 번호를 지정하려면 `플레이.cmd 2`처럼 실행하세요. 런처가 해당 화면에 게임을 맞춰 열고, 승인된 USB Quest 한 대에 TCP 47610을 연결합니다. 설치된 APK가 저장소 빌드와 다를 때만 업데이트합니다. 헤드셋을 쓰고 잠금을 풀면 Quest 앱을 엽니다. USB로 플레이하는 동안은 케이블을 연결해 두세요.
+3. 헤드셋에서 카메라 사용 요청을 허용하고 모니터의 네 모서리가 모두 보이게 바라봅니다. PC에 잠시 나타나는 색 표식을 Quest 카메라가 여러 프레임에서 확인하면 타이틀이 돌아옵니다. 현재 머리 위치를 좌석 기준으로 삼고, 지원되는 환경에서는 방의 깊이로 책상 높이를 확인합니다. 카메라 권한이나 유효한 측정값이 없으면 헤드셋이 수동 모서리 보정을 안내합니다.
+4. `START RUN`을 가리켜 핀치하거나 오른쪽 트리거를 누릅니다. USB 설치나 앱 실행이 대기 중이면 `%TEMP%\Kiroween-QuestLink.log`에서 런처 상태를 확인할 수 있습니다.
 
-```powershell
-New-NetFirewallRule -DisplayName 'Kiroween Quest link' -Direction Inbound -Action Allow -Program (Get-Item '.\Builds\Windows\BlackGate.exe').FullName -Protocol UDP -LocalPort 47631
-```
+**Wi-Fi로 시작하는 방법**
 
-### 헤드셋이 PC를 찾는 방법
+- PC와 Quest를 서로 통신할 수 있는 같은 로컬 네트워크에 연결합니다. Quest에는 저장소에서 제공하는 같은 버전의 APK를 설치합니다. PC 게임을 켜고 헤드셋 라이브러리의 **알 수 없는 출처 → Don't Look Away**를 엽니다.
+- PC는 UDP 47611로 자신의 주소를 알립니다. 헤드셋이 이를 발견하면 TCP 47610의 WebSocket에 연결합니다. 최초 연결 때 PC 타이틀 하단의 `Wi-Fi pairing` 옆 여섯 자리 숫자를 헤드셋에 입력하세요. 각 숫자를 바라보고 핀치하거나 컨트롤러 트리거를 누르면 됩니다. 다음 연결부터는 저장한 인증 정보를 사용합니다.
+- Windows 방화벽에서 연결 허용을 묻는다면 해당 로컬 네트워크의 PC 게임에 수신을 허용합니다. 무선 공유기의 기기 격리가 켜져 있으면 USB 연결을 사용할 수 있습니다. 이미 PC로 라우팅 가능한 네트워크에서 자동 발견만 실패한다면, PC의 사설 IPv4 주소 한 줄을 헤드셋의 `/sdcard/Android/data/com.pinous.blackgate.quest/files/pc-address.txt`에 저장하면 같은 페어링 절차로 접속합니다.
 
-헤드셋이 아래 경로로 **동시에** 초당 5회 묻고, PC는 물어온 주소로만 답합니다(그래서 Quest가 공유기 NAT 뒤에 있어도 됨).
-
-1. 제한 브로드캐스트 `255.255.255.255`
-2. 헤드셋이 속한 각 네트워크의 서브넷 브로드캐스트 (예: `192.168.0.255`)
-3. 지난번에 연결됐던 PC 주소 (자동 저장)
-4. 직접 적어 넣은 주소: 한 줄에 IP 하나를 쓴 `pc-address.txt`
-
-PC와 Quest가 **서로 다른 서브넷**이면(예: PC는 모뎀 직결, Quest는 공유기 Wi‑Fi) 1·2번은 닿지 않습니다. 그때는 4번을 쓰세요:
-
-```sh
-echo 222.111.33.209 > pc-address.txt
-adb push pc-address.txt /sdcard/Android/data/com.pinous.blackgate.quest/files/pc-address.txt
-```
-
-헤드셋 없이 네트워크만 확인: 다른 PC(또는 같은 PC)에서 `python Tools/fake_headset.py [PC주소]` — 헤드셋과 같은 패킷을 보내고 응답을 셉니다.
-
-PC가 권한을 갖고(`Session`), 매 프레임 `GateWire` 스냅샷을 헤드셋에 보냅니다. 헤드셋은 머리/손/서베이만 보고합니다. 시계는 NTP 방식으로 맞추고, 끊기면 다시 찾습니다.
+연결 후 PC가 진행 상태를 결정하고, Quest가 보고한 머리·손 자세와 보정 결과를 받아 게임 스냅샷을 돌려줍니다. 개발용 전송 검수는 Windows에서 `python Tools/test_yonder_session.py`로 실행합니다. USB 터널이 사용하는 루프백 경로, 무선 최초 페어링·재연결, 비컨 발견을 독립 포트로 검사합니다. [Yonder 원본 전송](https://github.com/PinousCEO/MetaVR_Hack/blob/53f978a9c1925333d04e89595a75dbe1238b6840/MetaVRHack/Assets/LivingPartner/Character/HostLink.cs)
 
 ## 5. 감옥 프로토타입 개발자 메뉴
 
