@@ -12,6 +12,12 @@
 
 로컬 PC로 다른 게임을 하는 동안에는 Kiro Web에서 GitHub 저장소의 코드 검토·스펙 편집을 맡길 수도 있다. 웹 세션은 원격 복제본을 사용한다. 로컬 Unity 빌드와 실제 Quest의 손 추적·모니터 정합은 이 PC에서 확인한다. [클라우드 세션 사용법](https://kiro.dev/docs/cloud-sessions/)
 
+### Kiro가 작업할 때마다 Allow를 묻는 경우
+
+채팅의 `Allow`는 현재 작업 한 번을 승인한다. 지금 대화에서 일반 작업을 자동 승인하려면 입력칸의 권한 메뉴에서 `Approve for me`를 고른다. 이 PC의 IDE 1.4.154에서는 `Ctrl + Shift + P`로 `Kiro: Enable Approve For Me (Workspace)`를 실행하면 이 프로젝트에서 새로 시작하는 채팅에도 적용된다. [공식 자동 승인 안내](https://kiro.dev/docs/permissions/#approve-for-me)
+
+이 프로젝트를 열고 있을 때 파일 수정·삭제와 셸 명령까지 일괄 허용하려면 `Kiro: Open Permissions (Workspace)`로 본인의 권한 파일을 연다. `policies:` 목록에 `allow-all`을 추가하고 채팅에서 `Accept file changes`를 선택한다. 이 권한은 개인 설정으로 저장된다. Kiro가 보호하는 `.git`이나 훅 파일을 수정할 때는 다시 물을 수 있다. [권한 프리셋과 예외](https://kiro.dev/docs/permissions/#policy-presets)
+
 ## 터미널에서 같은 프로젝트 열기
 
 새 PowerShell에서 아래 세 줄을 실행한다. 첫 로그인 때 브라우저의 계정 선택과 승인은 본인이 한다. Google 계정을 쓰려면 `github` 대신 `google`을 선택한다. 이미 로그인했다면 두 번째 줄을 건너뛴다. CLI는 이 폴더를 작업공간으로 인식한다. [공식 로그인 안내](https://kiro.dev/docs/getting-started/authentication/)
