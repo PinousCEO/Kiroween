@@ -24,6 +24,7 @@ namespace BlackGate
         SiteUI ui;
         GlassComposite glassPane;
         Sound sound;
+        RogueSound rogueSound;
         Camera pcCam, roomCam, feedCam;
         readonly RenderTexture[] feeds = new RenderTexture[Subject.Count], mosaics = new RenderTexture[Subject.Count];
         RenderTexture entryFeed;
@@ -263,7 +264,7 @@ namespace BlackGate
             if (markerTexture) Destroy(markerTexture);
             ReleaseCourtOverlay();
             RenderPipelineManager.beginCameraRendering -= BeforeCamera;
-            pairingPad?.Dispose(); link?.Dispose(); survey?.Dispose(); stage?.Dispose(); ui?.Dispose(); glassPane?.Dispose(); sound?.Dispose();
+            pairingPad?.Dispose(); link?.Dispose(); survey?.Dispose(); stage?.Dispose(); ui?.Dispose(); glassPane?.Dispose(); sound?.Dispose(); rogueSound = null;
             if (rehearsalKeyboard != null && rehearsalKeyboard.added) InputSystem.RemoveDevice(rehearsalKeyboard);
             if (monitorPicture) monitorPicture.Release();
             if (feedCam) feedCam.targetTexture = null;
@@ -317,7 +318,9 @@ namespace BlackGate
             if (Frozen && s.cue == Cue.GhostHunt) resetHuntInput = true;
             TickFeeds();
             PlaceCameras(dt);
+            var previousWire = wire;
             wire = Snapshot();
+            if (!Frozen) rogueSound?.Tick(previousWire, wire, Rogue, dt);
             link?.Tick(null, wire);
             stage.preview?.Show(roomView, monitorPicture);
             stage.Apply(wire, Frozen ? 0 : dt);
@@ -624,7 +627,7 @@ namespace BlackGate
             {
                 volume = Mathf.Clamp01(value);
                 AudioListener.pause = volume <= 0;
-                if (volume > 0 && sound == null) sound = new Sound(gate.frame, headset);
+                if (volume > 0 && sound == null) { sound = new Sound(gate.frame, headset); if (rogueSound == null) rogueSound = new RogueSound(sound, gate.frame); }
             }
         }
         public float Flash { get => flash; set { flash = value; PlayerPrefs.SetFloat("gate.flash", value); } }

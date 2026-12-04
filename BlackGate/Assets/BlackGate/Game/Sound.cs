@@ -12,7 +12,62 @@ namespace BlackGate
     /// </summary>
     public sealed class Sound
     {
-        public enum Clip { Tick, Deny, Record, Message, Static, Unfold, Crack, Slam, Glass, Scrape, Skitter, Shriek, Land }
+        public enum Clip
+        {
+            Tick, Deny, Record, Message, Static, Unfold, Crack, Slam, Glass, Scrape, Skitter, Shriek, Land,
+            // ── Rogue: title / draft ──────────────────────
+            TitleBeat,       // 타이틀 초롱 맥동
+            CardReveal,      // 카드 세 장 등장
+            CardSelect,      // 카드 한 장 선택 확정
+            // ── Rogue: cast (손 → 경계 → 착탄) ──────────
+            CastBolt,        // Palm Bolt 발사
+            CastImpact,      // Palm Bolt 착탄
+            CastEmber,       // Cinder Bloom 발사
+            CastFrost,       // Rime Needle
+            CastChain,       // Chain Lightning
+            CastLance,       // Wraith Lance
+            CastFan,         // Witchfire Fan
+            CastNova,        // Hollow Nova
+            CastGlaive,      // Moon Glaive 던지기
+            GlaiveReturn,    // Moon Glaive 귀환
+            CastMine,        // Lantern Mine 설치
+            MineArmed,       // 지뢰 대기
+            MineDetonate,    // 지뢰 폭발
+            CastLeech,       // Soul Siphon
+            CastAegis,       // Mirror Aegis 전개
+            AegisBlock,      // 방패 충격 흡수
+            AegisReflect,    // 반사탄 발사
+            // ── Rogue: Soul Bombs (Echo) ──────────────────
+            BombOrbit,       // 궤도 돌 때 (루프)
+            BombGrab,        // 손으로 집을 때
+            BombThrow,       // 던질 때
+            BombBurst,       // 폭발 충격파
+            // ── Rogue: Gravity Well (Recall) ─────────────
+            RecallCharge,    // 당기기 시작
+            RecallPull,      // 적이 포탈로 빨려드는 소리
+            // ── Rogue: enemies ───────────────────────────
+            GhostWail,       // 유령 등장/이동
+            PumpkinBounce,   // 호박 착지
+            WraithScythe,    // 레이스 접근
+            EnemyHit,        // 적 피격
+            EnemyDie,        // 적 처치
+            // ── Rogue: wave / mana ───────────────────────
+            WaveStart,       // 웨이브 시작 종소리
+            WaveEnd,         // 웨이브 클리어
+            ManaDry,         // 마나 부족
+            ManaRestore,     // 마나 회복
+            // ── Rogue: boss ──────────────────────────────
+            BossAppear,      // 해골 왕 등장 저음
+            BossWindup,      // 예고 모션 긴장감
+            BossGlassBreak,  // 유리 파손 (더 크고 긴 버전)
+            BossSwipe,       // 손 휘두름
+            BossHit,         // 보스 피격
+            BossDodge,       // 플레이어 회피 성공
+            // ── Rogue: outcome ───────────────────────────
+            Victory,         // 승리 팡파레
+            Defeat,          // 패배
+            NewRun,          // 재시작
+        }
 
         const int Rate = 44100;
         readonly Transform frame;
@@ -295,10 +350,340 @@ namespace BlackGate
                         }
                     }
                     break;
-                default: // Land
+                case Clip.Land:
                     d = new float[(int)(Rate * 1.1f)];
                     Thump(d, 0, 130, 34, 0.3f, 1f); Burst(d, 0, 0.12f, 0, 420, 1.2f); Burst(d, 0.01f, 0.05f, 700, 4200, 0.45f);
                     for (int k = 0; k < 6; k++) Ping(d, 0.03f + Rand() * 0.12f, 1700 + Rand() * 2500, 0.008f, 0.3f);
+                    break;
+
+                // ── Rogue: title / draft ──────────────────────────────────────
+                case Clip.TitleBeat:
+                    d = new float[(int)(Rate * 0.5f)];
+                    Thump(d, 0, 65, 48, 0.08f, 0.9f);
+                    Ping(d, 0.02f, 220, 0.18f, 0.35f);
+                    break;
+                case Clip.CardReveal:
+                    d = new float[(int)(Rate * 0.55f)];
+                    Ping(d, 0,      440, 0.06f, 0.5f);
+                    Ping(d, 0.05f,  660, 0.06f, 0.45f);
+                    Ping(d, 0.10f,  880, 0.08f, 0.4f);
+                    Burst(d, 0.10f, 0.04f, 2000, 10000, 0.4f);
+                    break;
+                case Clip.CardSelect:
+                    d = new float[(int)(Rate * 0.35f)];
+                    Ping(d, 0, 880, 0.12f, 0.6f); Ping(d, 0.03f, 1320, 0.07f, 0.3f);
+                    Thump(d, 0, 140, 80, 0.03f, 0.3f);
+                    break;
+
+                // ── Rogue: cast ───────────────────────────────────────────────
+                case Clip.CastBolt:
+                    d = new float[(int)(Rate * 0.25f)];
+                    Burst(d, 0, 0.06f, 2000, 8000, 0.9f); Ping(d, 0.02f, 1200, 0.05f, 0.5f);
+                    break;
+                case Clip.CastImpact:
+                    d = new float[(int)(Rate * 0.45f)];
+                    Thump(d, 0, 85, 42, 0.12f, 0.9f); Burst(d, 0, 0.12f, 600, 3000, 0.8f);
+                    break;
+                case Clip.CastEmber:
+                    d = new float[(int)(Rate * 0.5f)];
+                    Burst(d, 0, 0.14f, 500, 3000, 0.8f); Thump(d, 0, 95, 50, 0.1f, 0.6f);
+                    Ping(d, 0.05f, 700, 0.09f, 0.3f);
+                    break;
+                case Clip.CastFrost:
+                    d = new float[(int)(Rate * 0.2f)];
+                    Ping(d, 0, 2800, 0.025f, 0.6f); Burst(d, 0, 0.04f, 4000, 12000, 0.7f);
+                    break;
+                case Clip.CastChain:
+                    d = new float[(int)(Rate * 0.3f)];
+                    Ping(d, 0,      1200, 0.018f, 0.6f);
+                    Ping(d, 0.01f,  1800, 0.018f, 0.55f);
+                    Ping(d, 0.02f,  2400, 0.018f, 0.5f);
+                    Burst(d, 0, 0.05f, 1500, 8000, 0.4f);
+                    break;
+                case Clip.CastLance:
+                    d = new float[(int)(Rate * 0.35f)];
+                    {
+                        var sweep = Noise(0.15f, 500, 3000);
+                        int sweepN = sweep.Length;
+                        for (int i = 0; i < sweepN && i < d.Length; i++)
+                        { float t2 = i / (float)sweepN; d[i] += sweep[i] * t2 * (1 - t2) * 4f * 0.8f; }
+                    }
+                    Thump(d, 0.08f, 100, 55, 0.07f, 0.5f);
+                    break;
+                case Clip.CastFan:
+                    d = new float[(int)(Rate * 0.5f)];
+                    Burst(d, 0,      0.06f, 800, 5000, 0.7f);
+                    Burst(d, 0.03f,  0.06f, 800, 5000, 0.65f);
+                    Burst(d, 0.06f,  0.06f, 800, 5000, 0.6f);
+                    break;
+                case Clip.CastNova:
+                    d = new float[(int)(Rate * 0.5f)];
+                    Thump(d, 0, 52, 34, 0.18f, 1.0f);
+                    {
+                        var rev = Noise(0.35f, 80, 2000);
+                        for (int i = 0; i < rev.Length && i < d.Length; i++)
+                        { float t2 = 1f - i / (float)rev.Length; d[i] += rev[i] * t2 * t2 * 0.6f; }
+                    }
+                    break;
+                case Clip.CastGlaive:
+                    d = new float[(int)(Rate * 0.35f)];
+                    Ping(d, 0, 1600, 0.09f, 0.7f); Burst(d, 0.02f, 0.08f, 1200, 6000, 0.5f);
+                    break;
+                case Clip.GlaiveReturn:
+                    d = new float[(int)(Rate * 0.4f)];
+                    Ping(d, 0,     1800, 0.12f, 0.5f);
+                    Ping(d, 0.05f, 2200, 0.1f,  0.4f);
+                    break;
+                case Clip.CastMine:
+                    d = new float[(int)(Rate * 0.2f)];
+                    Ping(d, 0, 3200, 0.025f, 0.7f); Burst(d, 0, 0.03f, 2000, 10000, 0.5f);
+                    break;
+                case Clip.MineArmed:
+                    d = new float[(int)(Rate * 1.0f)];
+                    Ping(d, 0,    800, 0.08f, 0.5f);
+                    Ping(d, 0.4f, 800, 0.08f, 0.45f);
+                    break;
+                case Clip.MineDetonate:
+                    d = new float[(int)(Rate * 1.0f)];
+                    Thump(d, 0, 150, 38, 0.33f, 1f); Burst(d, 0, 0.09f, 0, 520, 1.3f); Burst(d, 0.004f, 0.03f, 600, 3200, 0.5f);
+                    Burst(d, 0.06f, 0.16f, 2200, 13000, 0.9f);
+                    for (int k = 0; k < 30; k++) Ping(d, Rand() * 0.6f, 1900 + Rand() * 7000, 0.02f + Rand() * 0.08f, (0.1f + Rand() * 0.25f));
+                    break;
+                case Clip.CastLeech:
+                    d = new float[(int)(Rate * 0.5f)];
+                    {
+                        float[] buf = new float[(int)(Rate * 0.5f)];
+                        Ping(buf, 0, 1200, 0.22f, 0.7f);
+                        // frequency glide: add lower frequency over time to simulate downward slide
+                        Ping(buf, 0.08f, 900, 0.18f, 0.5f);
+                        Ping(buf, 0.16f, 700, 0.14f, 0.35f);
+                        for (int i = 0; i < d.Length; i++) d[i] = buf[i];
+                    }
+                    break;
+                case Clip.CastAegis:
+                    d = new float[(int)(Rate * 0.45f)];
+                    Ping(d, 0,      1760, 0.07f, 0.6f);
+                    Ping(d, 0.02f,  2200, 0.08f, 0.55f);
+                    Ping(d, 0.04f,  2640, 0.09f, 0.5f);
+                    break;
+                case Clip.AegisBlock:
+                    d = new float[(int)(Rate * 0.4f)];
+                    Thump(d, 0, 120, 55, 0.1f, 0.9f); Burst(d, 0, 0.05f, 2500, 10000, 0.5f);
+                    break;
+                case Clip.AegisReflect:
+                    d = new float[(int)(Rate * 0.25f)];
+                    Burst(d, 0, 0.05f, 2500, 10000, 0.9f); Ping(d, 0.02f, 2400, 0.04f, 0.6f);
+                    break;
+
+                // ── Rogue: Soul Bombs ─────────────────────────────────────────
+                case Clip.BombOrbit:
+                    return Loop("BombOrbit", 2f, buf =>
+                    {
+                        float[] tone = new float[buf.Length];
+                        for (int i = 0; i < buf.Length; i++)
+                        {
+                            float t2 = i / (float)Rate;
+                            tone[i] = Mathf.Sin(t2 * 80f * 6.2831853f) * 0.5f;
+                        }
+                        float[] nz = Noise(buf.Length / (float)Rate, 1200, 5000);
+                        for (int i = 0; i < buf.Length; i++) buf[i] = tone[i] * 0.6f + nz[i] * 0.08f;
+                    });
+                case Clip.BombGrab:
+                    d = new float[(int)(Rate * 0.25f)];
+                    Thump(d, 0, 135, 70, 0.06f, 0.8f); Ping(d, 0.02f, 900, 0.07f, 0.5f);
+                    break;
+                case Clip.BombThrow:
+                    d = new float[(int)(Rate * 0.3f)];
+                    {
+                        var sw = Noise(0.2f, 200, 1200);
+                        for (int i = 0; i < sw.Length && i < d.Length; i++)
+                        { float t2 = i / (float)sw.Length; d[i] += sw[i] * t2 * (1 - t2) * 4f * 0.8f; }
+                    }
+                    break;
+                case Clip.BombBurst:
+                    d = new float[(int)(Rate * 1.2f)];
+                    Thump(d, 0, 150, 38, 0.33f, 1f); Burst(d, 0, 0.09f, 0, 800, 1.2f);
+                    for (int k = 0; k < 12; k++) Ping(d, 0.05f + Rand() * 0.5f, 1200 + Rand() * 5000, 0.015f + Rand() * 0.06f, 0.25f);
+                    break;
+
+                // ── Rogue: Recall ─────────────────────────────────────────────
+                case Clip.RecallCharge:
+                    d = new float[(int)(Rate * 0.7f)];
+                    {
+                        float phase2 = 0;
+                        for (int i = 0; i < d.Length; i++)
+                        {
+                            float t2 = i / (float)d.Length;
+                            float freq = Mathf.Lerp(50, 120, t2);
+                            phase2 += freq * 6.2831853f / Rate;
+                            float env = t2 * (1 - t2 * 0.6f);
+                            d[i] = Mathf.Sin(phase2) * env * 0.8f;
+                        }
+                    }
+                    break;
+                case Clip.RecallPull:
+                    d = new float[(int)(Rate * 0.9f)];
+                    {
+                        float phase2 = 0;
+                        for (int i = 0; i < d.Length; i++)
+                        {
+                            float t2 = i / (float)d.Length;
+                            float freq = Mathf.Lerp(50, 120, t2);
+                            phase2 += freq * 6.2831853f / Rate;
+                            float env = t2 < 0.7f ? t2 / 0.7f * (1 - t2 * 0.5f) : (1 - t2) / 0.3f;
+                            d[i] = Mathf.Sin(phase2) * env * 0.7f;
+                        }
+                    }
+                    Ping(d, 0.5f, 1200, 0.07f, 0.6f);
+                    break;
+
+                // ── Rogue: enemies ────────────────────────────────────────────
+                case Clip.GhostWail:
+                    d = new float[(int)(Rate * 0.8f)];
+                    {
+                        float p1 = 0;
+                        for (int i = 0; i < d.Length; i++)
+                        {
+                            float t2 = i / (float)d.Length;
+                            float freq = Mathf.Lerp(400, 650, t2 * (1 - t2) * 4f);
+                            p1 += freq * 6.2831853f / Rate;
+                            float env = Mathf.Min(1, t2 * 8f) * Mathf.Pow(1 - t2, 0.8f);
+                            d[i] = Mathf.Sin(p1) * env * 0.5f;
+                        }
+                        var breath = Noise(0.8f, 300, 1800);
+                        for (int i = 0; i < d.Length; i++)
+                        { float t2 = i / (float)d.Length; d[i] += breath[i] * 0.2f * (1 - t2); }
+                    }
+                    break;
+                case Clip.PumpkinBounce:
+                    d = new float[(int)(Rate * 0.4f)];
+                    Thump(d, 0, 105, 50, 0.08f, 0.9f); Burst(d, 0.01f, 0.08f, 600, 2000, 0.5f);
+                    break;
+                case Clip.WraithScythe:
+                    d = new float[(int)(Rate * 0.4f)];
+                    {
+                        var sw = Noise(0.3f, 2000, 8000);
+                        for (int i = 0; i < sw.Length && i < d.Length; i++)
+                        { float t2 = i / (float)sw.Length; d[i] += sw[i] * t2 * (1 - t2) * 4f * 0.9f; }
+                    }
+                    break;
+                case Clip.EnemyHit:
+                    d = new float[(int)(Rate * 0.3f)];
+                    Thump(d, 0, 110, 55, 0.07f, 0.8f); Burst(d, 0, 0.06f, 800, 5000, 0.6f);
+                    break;
+                case Clip.EnemyDie:
+                    d = new float[(int)(Rate * 0.5f)];
+                    Ping(d, 0, 900, 0.1f, 0.6f); Ping(d, 0.05f, 550, 0.14f, 0.4f);
+                    {
+                        var nz = Noise(0.4f, 100, 2000);
+                        for (int i = 0; i < nz.Length && i < d.Length; i++)
+                        { float t2 = i / (float)nz.Length; d[i] += nz[i] * (1 - t2) * 0.3f; }
+                    }
+                    break;
+
+                // ── Rogue: wave / mana ────────────────────────────────────────
+                case Clip.WaveStart:
+                    d = new float[(int)(Rate * 0.8f)];
+                    Ping(d, 0,     523, 0.3f, 0.7f);
+                    Ping(d, 0,    1047, 0.2f, 0.3f);
+                    Ping(d, 0,    1569, 0.15f, 0.15f);
+                    break;
+                case Clip.WaveEnd:
+                    d = new float[(int)(Rate * 1.0f)];
+                    Ping(d, 0,     659, 0.35f, 0.65f);
+                    Ping(d, 0.07f, 988, 0.3f, 0.55f);
+                    Ping(d, 0,    1976, 0.15f, 0.2f);
+                    break;
+                case Clip.ManaDry:
+                    d = new float[Rate / 3];
+                    Ping(d, 0, 196, 0.07f, 0.7f); Ping(d, 0.1f, 165, 0.09f, 0.6f);
+                    break;
+                case Clip.ManaRestore:
+                    d = new float[(int)(Rate * 0.4f)];
+                    Ping(d, 0,     660, 0.09f, 0.5f);
+                    Ping(d, 0.07f, 880, 0.1f, 0.45f);
+                    break;
+
+                // ── Rogue: boss ───────────────────────────────────────────────
+                case Clip.BossAppear:
+                    d = new float[(int)(Rate * 1.5f)];
+                    Thump(d, 0, 42, 24, 0.55f, 1f);
+                    Ping(d, 0.1f, 220, 0.5f, 0.4f);
+                    Ping(d, 0.1f, 110, 0.6f, 0.25f);
+                    break;
+                case Clip.BossWindup:
+                    d = new float[(int)(Rate * 0.9f)];
+                    {
+                        float phase2 = 0;
+                        for (int i = 0; i < d.Length; i++)
+                        {
+                            float t2 = i / (float)d.Length;
+                            float freq = Mathf.Lerp(60, 320, t2 * t2);
+                            phase2 += freq * 6.2831853f / Rate;
+                            float env = t2 * Mathf.Pow(1 - t2 * 0.5f, 2f);
+                            d[i] = Mathf.Sin(phase2) * env * 0.6f;
+                        }
+                        var nz = Noise(0.9f, 200, 4000);
+                        for (int i = 0; i < d.Length; i++)
+                        { float t2 = i / (float)d.Length; d[i] += nz[i] * t2 * 0.4f; }
+                    }
+                    break;
+                case Clip.BossGlassBreak:
+                    d = new float[(int)(Rate * 2.5f)];
+                    Burst(d, 0, 0.22f, 2200, 13000, 1.3f);
+                    for (int k = 0; k < 100; k++)
+                    {
+                        float at = Rand() * Rand() * 2.0f;
+                        Ping(d, at, 1900 + Rand() * 8200, 0.02f + Rand() * 0.14f, (0.12f + Rand() * 0.35f) * (1 - at / 2.1f));
+                    }
+                    Thump(d, 0, 100, 44, 0.25f, 0.9f);
+                    break;
+                case Clip.BossSwipe:
+                    d = new float[(int)(Rate * 1.4f)];
+                    {
+                        var grit = Noise(0.6f, 300, 4000);
+                        for (int i = 0; i < grit.Length && i < d.Length; i++)
+                        { float t2 = i / (float)grit.Length; d[i] += grit[i] * t2 * (1 - t2) * 4f * 0.7f; }
+                    }
+                    Thump(d, 0.55f, 150, 38, 0.33f, 1f); Burst(d, 0.55f, 0.09f, 0, 520, 1.1f);
+                    break;
+                case Clip.BossHit:
+                    d = new float[(int)(Rate * 0.5f)];
+                    Ping(d, 0, 2200, 0.04f, 0.6f); Thump(d, 0, 110, 55, 0.1f, 0.9f);
+                    break;
+                case Clip.BossDodge:
+                    d = new float[(int)(Rate * 0.3f)];
+                    Burst(d, 0, 0.05f, 2000, 9000, 0.7f); Ping(d, 0.02f, 1800, 0.05f, 0.4f);
+                    break;
+
+                // ── Rogue: outcome ────────────────────────────────────────────
+                case Clip.Victory:
+                    d = new float[(int)(Rate * 2.0f)];
+                    Ping(d, 0,     261.6f, 0.5f,  0.6f);  // C4
+                    Ping(d, 0.18f, 329.6f, 0.5f,  0.6f);  // E4
+                    Ping(d, 0.36f, 392f,   0.5f,  0.6f);  // G4
+                    Ping(d, 0.54f, 523.3f, 0.55f, 0.65f); // C5
+                    Ping(d, 0.72f, 659.3f, 0.6f,  0.7f);  // E5
+                    Ping(d, 0.72f, 1318f,  0.4f,  0.25f);
+                    break;
+                case Clip.Defeat:
+                    d = new float[(int)(Rate * 1.2f)];
+                    Ping(d, 0,     220, 0.3f, 0.7f);
+                    Ping(d, 0.25f, 147, 0.4f, 0.65f);
+                    {
+                        var nz = Noise(0.9f, 50, 1500);
+                        for (int i = 0; i < nz.Length && i < d.Length; i++)
+                        { float t2 = i / (float)nz.Length; d[i] += nz[i] * (1 - t2) * 0.3f; }
+                    }
+                    break;
+                case Clip.NewRun:
+                    d = new float[(int)(Rate * 0.3f)];
+                    Ping(d, 0, 1047, 0.08f, 0.6f); Ping(d, 0.05f, 1568, 0.08f, 0.45f);
+                    Thump(d, 0, 140, 80, 0.03f, 0.3f);
+                    break;
+
+                default:
+                    d = new float[Rate / 12];
                     break;
             }
             return Make(c.ToString(), d);
