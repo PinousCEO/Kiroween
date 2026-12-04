@@ -36,7 +36,7 @@ namespace BlackGate
             eye=w.eye; screen=w.size;
         }
 
-        static Color Ink(SpellKind spell)
+        internal static Color Ink(SpellKind spell)
         {
             switch(spell)
             {

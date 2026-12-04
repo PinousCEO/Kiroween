@@ -84,6 +84,18 @@ namespace BlackGate
             return buffer.EncodeToJPG(91);
         }
 
+        void CourtReviewStill(string name)
+        {
+            var target=RenderTexture.GetTemporary(1600,900,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+            var pixels=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
+            try
+            {
+                ReadRoguePicture(pcCam,target,pixels);
+                File.WriteAllBytes(Path.Combine(Evidence,name+".jpg"),pixels.EncodeToJPG(96));
+            }
+            finally{RenderTexture.ReleaseTemporary(target);Destroy(pixels);}
+        }
+
         void ProveRogueCrossing(RogueCast shot)
         {
             // Render only the spell using the same vertices, materials and per-camera clipping as gameplay.
@@ -128,6 +140,7 @@ namespace BlackGate
                     Require(pc>6 && room>6,"visible spell on both sides of real aperture: PC "+pc+" room "+room);
                     Debug.Log($"ROGUE CROSSING PC +{pc} pixels / room +{room} pixels above idle on transparent 640x360 renders");
                     CheckQuestSpellLayer(w,probe,target,image);
+                    if(Arg("-gate-court-review"))CheckCourtSpellLight(w,shot,target,image);
                 }
                 finally { w.rogue.casts=saved;stage.Apply(Snapshot(),0); }
             }
@@ -136,6 +149,34 @@ namespace BlackGate
                 RenderTexture.active=active; probe.targetTexture=null; RenderTexture.ReleaseTemporary(target);
                 Destroy(probe.gameObject); Destroy(image); gate.Clip(-1);
             }
+        }
+
+        void CheckCourtSpellLight(GateWire w,RogueCast shot,RenderTexture target,Texture2D image)
+        {
+            float previous=w.cueTime;
+            var path=gate.frame.Find("Halloween spell run/Lantern Court/"+LanternCourt.PathMeshName);
+            var material=path.GetComponent<MeshRenderer>().sharedMaterial;
+            int property=Shader.PropertyToID("_CourtSpellPoint");
+            try
+            {
+                w.cueTime=shot.at+shot.travel;
+                stage.Apply(w,0);
+                var point=material.GetVector(property);
+                Require(point.z>0 && point.w>0,"real crossing spell illuminates stone behind the glass");
+                ReadRoguePicture(pcCam,target,image);
+                var lit=image.GetPixels32();
+                File.WriteAllBytes(Path.Combine(Evidence,"court-spell-lit.png"),image.EncodeToPNG());
+                material.SetVector(property,new Vector4(point.x,point.y,point.z,0));
+                ReadRoguePicture(pcCam,target,image);
+                var dark=image.GetPixels32();
+                File.WriteAllBytes(Path.Combine(Evidence,"court-spell-unlit.png"),image.EncodeToPNG());
+                int changed=0;
+                for(int i=0;i<lit.Length;i++)
+                    if(lit[i].r>=dark[i].r+3 || lit[i].g>=dark[i].g+3 || lit[i].b>=dark[i].b+3)changed++;
+                Require(changed>24 && changed<lit.Length*.6f,"localized court bounce pixels "+changed);
+                Debug.Log($"ROGUE COURT BOUNCE: {changed}/{lit.Length} pixels gained at least three RGB levels with the same shot, view and clock");
+            }
+            finally {w.cueTime=previous;stage.Apply(w,0);}
         }
 
         void CheckQuestSpellLayer(GateWire snapshot, Camera probe, RenderTexture target, Texture2D image)
@@ -569,6 +610,9 @@ namespace BlackGate
             var far=DepthPoint(LanternCourt.HouseMeshName,false);
             var paint=court.Find(LanternCourt.PathMeshName).GetComponent<MeshRenderer>().sharedMaterial;
             Require(paint.shader.isSupported && paint.shader.name=="BlackGate/CourtSurface","court paint is available on the monitor renderer");
+            foreach(var slot in new[]{"_Floor","_FloorRelief","_Wall","_WallRelief","_Carving","_CarvingRelief"})
+                Require(paint.HasProperty(slot) && paint.GetTexture(slot) is Texture2D map && map.width>=256,
+                    "court renderer received imported surface map "+slot);
             var moonMap=paint.GetTexture("_MoonDepth") as RenderTexture;
             Require(moonMap && moonMap.IsCreated(),"court shadow map is resident");
             var shadowCheck=RenderTexture.GetTemporary(160,160,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Linear);
@@ -587,7 +631,7 @@ namespace BlackGate
             finally{RenderTexture.active=previousTarget;RenderTexture.ReleaseTemporary(shadowCheck);Destroy(depths);}
             float Disparity(Vector3 point)=>.064f/(point.z-sim.eye.z);
             Require(near.z>0 && near.z<.12f && far.z>2.5f && Disparity(near)>Disparity(far)*3,
-                "garden path and ghost house keep depth and stereo parallax: "+near.z+" / "+far.z);
+                "foreground causeway and distant sanctuary preserve stereo parallax: "+near.z+" / "+far.z);
             var anchor=new GameObject("Isolated headset draft").transform;
             anchor.SetPositionAndRotation(gate.frame.position,gate.frame.rotation);
             var measured=new GateBoundary(anchor){size=gate.size};
@@ -896,8 +940,45 @@ namespace BlackGate
             Application.Quit();
         }
 
+        IEnumerator ReviewCourtEntrance()
+        {
+            evidenceFolder="CourtEntrance";Directory.CreateDirectory(Evidence);
+            foreach(var stamp in new[]{"PASSED.txt","FAILED.txt"})File.Delete(Path.Combine(Evidence,stamp));
+            motionStep=1f/30;
+            roomView=false;
+            yield return Until(()=>Rogue!=null && Rogue.phase==RoguePhase.Title && Rogue.titleReady,"title plaque ready",60);
+            var pointer=InputSystem.AddDevice<Mouse>();
+            try
+            {
+                yield return RogueClick(pointer,new Vector2(Screen.width*.24f,Screen.height*.50f));
+                Require(Rogue.phase==RoguePhase.Title,"an off-plaque click stays on the title");
+                CourtReviewStill("title-ready");
+                Vector2 marker=RogueOpening.StartPlaque.center-Vector2.one*.5f;
+                Vector2 fit=RogueOpening.TitleUVScale(sim.size.x/sim.size.y);
+                var plaque=new Vector3(marker.x*sim.size.x/fit.x,marker.y*sim.size.y/fit.y,0);
+                yield return RogueClick(pointer,pcCam.WorldToScreenPoint(gate.frame.TransformPoint(plaque)));
+                yield return Until(()=>Rogue.phase==RoguePhase.Opening && Rogue.openingReady,"one click opens prepared arena");
+                yield return Until(()=>s.cueTime-Rogue.phaseAt>.26f,"opening crossfade");
+                CourtReviewStill("opening");
+                yield return Until(()=>Rogue.phase==RoguePhase.Draft,"opening reveals first world-space draft",90);
+                Require(Rogue.wave==0 && Rogue.choices.Length==3,"three initial draft options before combat");
+                CourtReviewStill("court-ready");
+                roomView=true;SimLook(Vector3.zero);
+                yield return null;yield return null;
+                var card=gate.frame.TransformPoint(RogueDraft.Center(1,sim.size));
+                yield return RogueClick(pointer,roomCam.WorldToScreenPoint(card));
+                yield return Until(()=>Rogue.phase==RoguePhase.Wave && Rogue.wave==1,"floating card click starts first wave");
+                string result="Off-plaque click ignored, title plaque clicked, opening completed, three physical offers drawn and selected, first wave started.";
+                File.WriteAllText(Path.Combine(Evidence,"PASSED.txt"),result);
+                Debug.Log("ROGUE COURT ENTRANCE PASSED "+result);
+            }
+            finally {InputSystem.RemoveDevice(pointer);}
+            Application.Quit();
+        }
+
         IEnumerator TestRogueRun()
         {
+            if(Arg("-gate-title-review")){yield return ReviewCourtEntrance();yield break;}
             if(Arg("-gate-realm-test")){yield return TestRealmMagic();yield break;}
             if(Arg("-gate-spellbook-test")){yield return TestSpellbook();yield break;}
             if(RoyalPreview){yield return TestRoyalCheckpoint();yield break;}
@@ -906,9 +987,13 @@ namespace BlackGate
             CheckPullGesture();motionStep=1f/30;
             yield return Until(()=>Rogue!=null && Rogue.phase==RoguePhase.Draft,"default spell draft");
             roomView=true;roomCam.fieldOfView=41;SimLook(Vector3.zero);
-            bool film=Arg("-gate-film");
+            bool courtReview=Arg("-gate-court-review");
+            bool film=Arg("-gate-film") || courtReview;
             string frames=Path.Combine(Path.GetTempPath(),"blackgate-spells-"+System.Diagnostics.Process.GetCurrentProcess().Id);
             if(film){Directory.CreateDirectory(frames);Debug.Log("ROGUE FRAMES "+frames);}
+            string monitorFrames=Path.Combine(frames,"monitor");
+            string handFrames=Path.Combine(frames,"hand");
+            if(courtReview){Directory.CreateDirectory(monitorFrames);Directory.CreateDirectory(handFrames);}
             var target=RenderTexture.GetTemporary(Screen.width,Screen.height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
             var image=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
             var pixelProbe=new Texture2D(1,1,TextureFormat.RGBA32,false);
@@ -951,6 +1036,16 @@ namespace BlackGate
                             {
                                 CheckSpatialDraft(slot);
                                 if(film)File.WriteAllBytes(Path.Combine(Evidence,"arena-monitor.jpg"),RoguePicture(pcCam,target,image));
+                                if(courtReview)
+                                {
+                                    CourtReviewStill("court-neutral");
+                                    try
+                                    {
+                                        gate.Project(pcCam,smoothEye+Vector3.right*.065f);
+                                        CourtReviewStill("court-lean");
+                                    }
+                                    finally {gate.Project(pcCam,smoothEye);}
+                                }
                                 checkedDraft=true;
                             }
                         }
@@ -1091,9 +1186,25 @@ namespace BlackGate
                     if(film)
                     {
                         var shown=run.Over ? pcCam : roomCam;
-                        byte[] bytes=RoguePicture(shown,target,image);
-                        File.WriteAllBytes(Path.Combine(frames,frame.ToString("D4")+".jpg"),bytes);
-                        if(run.phase==RoguePhase.Boss && run.boss.phase==HuntPhase.Windup && run.boss.attacks==1)
+                        bool firstWindup=run.phase==RoguePhase.Boss && run.boss.phase==HuntPhase.Windup && run.boss.attacks==1;
+                        byte[] bytes=null;
+                        if(!courtReview || still!=null || firstWindup)
+                            bytes=RoguePicture(shown,target,image);
+                        if(!courtReview)File.WriteAllBytes(Path.Combine(frames,frame.ToString("D4")+".jpg"),bytes);
+                        if(courtReview)
+                        {
+                            float age=t-run.phaseAt;
+                            bool record=run.phase==RoguePhase.Wave && (run.wave==1 && age<7 || run.wave==2 && age<4);
+                            if(record && frame%2==0)
+                            {
+                                File.WriteAllBytes(Path.Combine(monitorFrames,frame.ToString("D4")+".jpg"),RoguePicture(pcCam,target,image));
+                                if(run.wave==1 && age<5)
+                                    File.WriteAllBytes(Path.Combine(handFrames,frame.ToString("D4")+".jpg"),bytes??RoguePicture(roomCam,target,image));
+                            }
+                            if(still=="hand-cast" || still=="wave-two" || still=="bone-king-breach" || still=="recall")
+                                CourtReviewStill("court-"+still);
+                        }
+                        if(firstWindup)
                         {
                             finalWindup=bytes;finalWindupFrame=frame;
                             if(!photographedPortrait && s.cueTime-run.boss.phaseAt>=HuntRound.RoyalWindupHold-2*motionStep)

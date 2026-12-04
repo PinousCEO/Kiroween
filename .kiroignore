@@ -1,0 +1,10 @@
+# Keep local engine caches and duplicate downloads out of local Kiro searches.
+/BlackGate/Library/
+/BlackGate/Temp/
+/BlackGate/Logs/
+/BlackGate/obj/
+/BlackGate/.utmp/
+/BlackGate/UserSettings/
+/Art/dl/
+/Art/blender-*-windows-*/
+/Builds/Windows/UserData/

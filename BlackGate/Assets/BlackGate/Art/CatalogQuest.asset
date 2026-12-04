@@ -143,6 +143,8 @@ MonoBehaviour:
     asset: {fileID: 4800000, guid: 1381de826899adc4b974194bdaddd87b, type: 3}
   - key: shader/BlackGate/CourtSurface
     asset: {fileID: 4800000, guid: 16293b0ef90541988a692f878673a8e9, type: 3}
+  - key: shader/BlackGate/CourtWicks
+    asset: {fileID: 4800000, guid: 31bac71348744dbdab9dd9c283414623, type: 3}
   - key: shader/BlackGate/Glass
     asset: {fileID: 4800000, guid: 017492021ca6b6848910a6374d80caf2, type: 3}
   - key: shader/BlackGate/Glow

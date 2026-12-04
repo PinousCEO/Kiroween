@@ -309,7 +309,7 @@ namespace BlackGate
             return WithinGlass(hit, size);
         }
 
-        static bool CrossesGlass(Vector3 from, Vector3 to, Vector2 size)
+        internal static bool CrossesGlass(Vector3 from, Vector3 to, Vector2 size)
         {
             if ((from.z <= 0) == (to.z <= 0)) return true;
             float a = -from.z / (to.z - from.z);
@@ -645,7 +645,7 @@ namespace BlackGate
             roguePayload[0]=Arg("-gate-soul-bombs") ? OpeningFor(RogueAugment.Echo) : RogueRun.Create(seed);
             if (RoyalPreview)
                 roguePayload[0].BeginRoyalEncounter(s.cueTime,head);
-            else if (!rehearsal)
+            else if (!rehearsal || Arg("-gate-title-review"))
                 roguePayload[0].ShowTitle(s.cueTime);
             RecordRogueInput();
             gripWasLive=live;

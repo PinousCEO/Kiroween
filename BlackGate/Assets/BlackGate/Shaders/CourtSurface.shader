@@ -3,9 +3,17 @@
     Properties
     {
         _CueClock("Clock", Float) = 0
-        _Royal("Boss dusk", Range(0,1)) = 0
+        _Royal("Boss sky", Range(0,1)) = 0
+        _Floor("Floor colour", 2D) = "white" {}
+        _FloorRelief("Floor normal XY, occlusion, roughness", 2D) = "white" {}
+        _Wall("Masonry colour", 2D) = "white" {}
+        _WallRelief("Masonry relief", 2D) = "white" {}
+        _Carving("Dressed stone colour", 2D) = "white" {}
+        _CarvingRelief("Dressed stone relief", 2D) = "white" {}
         _MoonDepth("Architectural shadows",2D)="white" {}
         _CourtScale("Court scale",Vector)=(1,1,1,1)
+        [HideInInspector] _CourtSpellPoint("Spell position and energy",Vector)=(0,0,0,0)
+        [HideInInspector] _CourtSpellInk("Spell colour and radius",Vector)=(0,0,0,0)
     }
     SubShader
     {
@@ -30,35 +38,34 @@
             CBUFFER_START(UnityPerMaterial)
             float _CueClock, _Royal;
             float4 _CourtScale;
+            float4 _CourtSpellPoint, _CourtSpellInk;
             CBUFFER_END
             float4x4 _GateInverse;
+            TEXTURE2D(_Floor); SAMPLER(sampler_Floor);
+            TEXTURE2D(_FloorRelief); TEXTURE2D(_Wall); TEXTURE2D(_WallRelief);
+            TEXTURE2D(_Carving); TEXTURE2D(_CarvingRelief);
             TEXTURE2D(_MoonDepth); SAMPLER(sampler_MoonDepth);
+            #include "CourtSpellLight.hlsl"
             float MoonVisibility(float3 local,float3 normal)
             {
-                float3 coord=MoonProjection(local+normal*.0030);
-                float3 dx=ddx(coord),dy=ddy(coord);
-                float determinant=dx.x*dy.y-dx.y*dy.x;
-                float2 slope=0;
-                if(abs(determinant)>1e-13)
-                    slope=clamp(float2(dx.z*dy.y-dx.y*dy.z,dx.x*dy.z-dx.z*dy.x)/determinant,-6,6);
-                float bias=.00085+min(.005,dot(abs(slope),float2(.00049,.00049)));
-                // The bake stores nearest depth. Compare each tap at the receiver's
-                // projected depth there so steeply sloped curved roofs don't stipple.
-                const float2 disk[12]={
-                    float2(.12,.00),float2(-.18,.20),float2(.05,-.40),float2(.29,.35),
-                    float2(-.54,-.11),float2(.51,-.32),float2(-.17,.64),float2(-.34,-.65),
-                    float2(.73,.27),float2(-.77,.34),float2(.35,-.84),float2(.24,.93)};
+                float3 coord=MoonProjection(local+normal*.0023);
                 float visible=0;
-                [unroll]for(int k=0;k<12;k++)
+                // Spread a fixed disc across a penumbra near the paving. Orthographic
+                // depth keeps the grain on a pier crisp while softening long cast shadows.
+                const float2 disc[12]={
+                    float2(.13,.06),float2(-.23,.21),float2(.37,-.24),float2(-.39,-.36),
+                    float2(.26,.53),float2(-.04,-.65),float2(-.59,.36),float2(.71,.18),
+                    float2(-.73,-.36),float2(.46,-.74),float2(.03,.91),float2(-.39,.81)};
+                float radius=lerp(.0028,.012,saturate((.39-local.y)*1.65));
+                [unroll] for(int k=0;k<12;k++)
                 {
-                    float2 offset=disk[k]*.0022;
-                    float depth=SAMPLE_TEXTURE2D(_MoonDepth,sampler_MoonDepth,coord.xy+offset).r;
-                    visible+=smoothstep(-.0031,0,depth-coord.z-dot(offset,slope)+bias);
+                    float depth=SAMPLE_TEXTURE2D(_MoonDepth,sampler_MoonDepth,coord.xy+disc[k]*radius).r;
+                    visible+=step(coord.z-.0017,depth);
                 }
-                return any(coord.xy<=0)||any(coord.xy>=1)?1:visible/12;
+                return visible/12;
             }
             struct Attributes {float4 pos:POSITION; float3 normal:NORMAL; float4 tint:COLOR; float2 finish:TEXCOORD0;};
-            struct Varyings {float4 clip:SV_POSITION; float3 p:TEXCOORD0; float3 n:TEXCOORD1; float3 tint:COLOR; float2 finish:TEXCOORD2;};
+            struct Varyings {float4 clip:SV_POSITION; float3 p:TEXCOORD0; float3 n:TEXCOORD1; float3 tint:COLOR; float finish:TEXCOORD2;};
             Varyings Vert(Attributes a)
             {
                 Varyings o;
@@ -66,83 +73,108 @@
                 o.clip=TransformWorldToHClip(world);
                 o.p=mul(_GateInverse,float4(world,1)).xyz;
                 o.n=mul((float3x3)_GateInverse,TransformObjectToWorldNormal(a.normal));
-                o.tint=a.tint.rgb; o.finish=a.finish;
+                o.tint=a.tint.rgb; o.finish=a.finish.x;
                 return o;
             }
-            float3 LanternBounce(float3 p,float3 n,float3 view,float3 source,
-                                 float3 albedo,float sheen,float spread)
+            float3 lampLight(float3 p,float3 n,float3 eye,float3 source,float3 radiance,
+                             float3 albedo,float reflectivity,float roughness,float housing)
             {
-                float3 delta=(source-p)*_CourtScale.xyz;
-                float distance2=max(.00005,dot(delta,delta));
-                float3 light=delta*rsqrt(distance2);
-                float diffuse=saturate(.15+.85*dot(n,light));
-                float reflection=pow(saturate(dot(n,normalize(light+view))),16);
-                float falloff=rcp(1+distance2*spread);
-                return falloff*falloff*float3(2.80,1.27,.49)*(albedo*diffuse+sheen*reflection);
+                float3 delta=source-p;
+                float d2=max(.00001,dot(delta,delta));
+                float3 light=delta*rsqrt(d2);
+                float diffuse=saturate(dot(n,light));
+                float gloss=pow(saturate(dot(n,normalize(light+eye))),lerp(110,15,roughness));
+                float reach=1-smoothstep(.15,.67,d2);
+                // The lamp's metal shoe blocks the direct wick below it. The
+                // surrounding capstones still catch a graduated pool of honey light.
+                float foot=smoothstep(.022,.079,delta.y)*(1-smoothstep(.013,.072,length(delta.xz)));
+                return radiance*(diffuse*albedo+reflectivity*gloss)*(1-housing*foot)*reach/(1+82*d2);
             }
             half4 Frag(Varyings i):SV_Target
             {
-                float3 n=normalize(i.n), p=i.p/max(_CourtScale.xyz,.001);
-                float3 view=normalize(mul(_GateInverse,float4(_WorldSpaceCameraPos,1)).xyz-i.p);
-                float material=i.finish.x, height=saturate(i.finish.y);
-                bool brass=material>.5 && material<1.5;
-                bool litGlass=material>1.5 && material<2.5;
-                bool roof=material>2.5 && material<3.5;
-                bool paving=material>3.5 && material<4.5;
-                bool foliage=material>5.5;
-                float3 base=SRGBToLinear(i.tint);
-                if(foliage)
-                    base*=lerp(float3(.46,.54,.72),float3(1.01,1.17,1.18),height);
-                if(roof)
-                    base*=lerp(float3(.64,.73,.97),float3(1.04,1.22,1.12),smoothstep(.04,.90,height));
-                float3 key=normalize(float3(-.92,1,.22));
-                float moon=MoonVisibility(p,n);
-                float hemisphere=saturate(.50+.50*n.y);
-                float facing=dot(n,key);
-                float diffuse=smoothstep(-.12,.92,facing);
-                float3 fill=lerp(float3(.12,.095,.28),float3(.33,.39,.68),hemisphere);
-                float3 bounce=float3(.125,.073,.105)*saturate(-n.z*.74+.26);
-                float rim=saturate(dot(n,normalize(float3(.74,.32,-.36))));
-                float3 colour=base*(fill+bounce+float3(.72,.83,1.02)*diffuse*lerp(.12,1,moon)+float3(.055,.19,.20)*rim*rim);
-                // Broad satin reflections follow the sculpted curves of shingles, pots and trim.
-                float sheen=brass?.26:(roof?.080:(foliage?.031:.042));
-                float gloss=pow(saturate(dot(n,normalize(view+key))),brass?30:17);
-                colour+=sheen*gloss*moon*(brass?float3(1,.73,.45):float3(.64,.76,.92));
-                float edge=1-saturate(dot(n,view));
-                colour+=float3(.012,.028,.044)*(edge*edge)*(.26+.74*hemisphere);
-                // Keep the apron subdued so small projectiles and white ghost hems read at the glass.
-                if(paving)colour*=.67+.14*smoothstep(.10,1.5,p.z);
-                float wick=.98+.021*sin(_CueClock*2.7+p.z*3)+.011*sin(_CueClock*4.1);
-                float postZ=.165+clamp(round((p.z-.165)/.606),0,2)*.606;
-                float3 warm=LanternBounce(p,n,view,float3(-.38,-.077,postZ),base,sheen,33)
-                           +LanternBounce(p,n,view,float3(.38,-.077,postZ),base,sheen,33)
-                           +LanternBounce(p,n,view,float3(.42,.158,2.433),base,sheen,24);
-                // A diffuse honey-coloured pool under each glass lantern. The floor
-                // receives it in court metres, including the bevels between pavers.
-                float2 foot=p.xz-float2(p.x<0?-.38:.38,postZ);
-                float pool=exp2(-dot(foot,foot)*80)*smoothstep(.18,.90,n.y)
-                          *(1-smoothstep(-.203,-.11,p.y));
-                warm+=pool*float3(.32,.105,.022)*(.4+base);
-                // Light spills sideways from the two round panes onto the stucco
-                // and its inset frames. Keep this falloff local to the front wall.
-                float2 paneDistance=float2(abs(p.x-.42)-.204,p.y+.0465);
-                float glassSpill=exp2(-115*dot(paneDistance,paneDistance)-22*abs(p.z-2.465));
-                warm+=base*float3(.80,.32,.09)*glassSpill;
-                colour+=warm*wick;
-                float distanceFade=smoothstep(1.2,4.30,p.z);
-                colour=lerp(colour,float3(.060,.067,.148),.30*distanceFade);
-                colour*=lerp(float3(1,1,1),float3(.65,.56,.82),_Royal);
-                if(litGlass)
-                {
-                    // A hot low wick shines up through amber glass. Height is local to
-                    // each individual pane even on a tilted house or scaled dormer.
-                    float flame=exp2(-12*(height-.34)*(height-.34));
-                    float centre=saturate(dot(n,view));
-                    float3 glaze=lerp(float3(.53,.31,.21),float3(1.03,1.13,1.35),flame);
-                    colour=base*glaze*(.61+.39*centre)*wick;
-                    colour+=float3(.12,.145,.09)*flame*centre*centre;
-                    colour=lerp(colour,colour*float3(.85,.69,.91),_Royal);
+                float3 n=normalize(i.n), p=i.p;
+                float3 view=normalize(mul(_GateInverse,float4(_WorldSpaceCameraPos,1)).xyz-p);
+                bool paving=i.finish>3.5 && i.finish<4.5;
+                bool masonry=i.finish>4.5 && i.finish<5.5;
+                bool leaf=i.finish>5.5 && i.finish<6.5;
+                bool glass=i.finish>6.5 && i.finish<7.5;
+                bool window=i.finish>7.5;
+                bool brass=i.finish>.5 && i.finish<1.5;
+                bool flame=i.finish>1.5 && i.finish<2.5;
+                float3 axes=abs(n);
+                float3 u,v;
+                if(axes.y>=axes.x && axes.y>=axes.z){u=float3(1,0,0);v=float3(0,0,-sign(n.y));}
+                else if(axes.x>axes.z){u=float3(0,0,-sign(n.x));v=float3(0,1,0);}
+                else {u=float3(sign(n.z),0,0);v=float3(0,1,0);}
+                float2 uv=float2(dot(p,u),dot(p,v))*(paving?2.1:(masonry?2.25:4.2));
+                float3 photo; float4 relief;
+                if(paving){
+                    photo=SAMPLE_TEXTURE2D(_Floor,sampler_Floor,uv).rgb;
+                    relief=SAMPLE_TEXTURE2D(_FloorRelief,sampler_Floor,uv);
+                }else if(masonry){
+                    photo=SAMPLE_TEXTURE2D(_Wall,sampler_Floor,uv).rgb;
+                    relief=SAMPLE_TEXTURE2D(_WallRelief,sampler_Floor,uv);
+                }else{
+                    photo=SAMPLE_TEXTURE2D(_Carving,sampler_Floor,uv).rgb;
+                    relief=SAMPLE_TEXTURE2D(_CarvingRelief,sampler_Floor,uv);
                 }
+                float3 dye=SRGBToLinear(i.tint);
+                #ifdef UNITY_COLORSPACE_GAMMA
+                photo=SRGBToLinear(photo);
+                #endif
+                float3 base=photo*(paving?1.65:1.10)*lerp(float3(.61,.63,.60),float3(1.42,1.38,1.27),i.tint);
+                if(!paving && !masonry)base=lerp(dye*.78,base,.42);
+                // Retain mortar, pores and bevels while pulling soot-coloured
+                // patches into the cooler palette of the ghost cloth.
+                if(paving || masonry){
+                    float value=dot(base,float3(.2126,.7152,.0722));
+                    float3 stoneInk=paving?float3(.94,.99,1.02):float3(1.02,.99,.97);
+                    base=lerp(base,value*stoneInk,.36)*.95+float3(.008,.009,.010);
+                }
+                float rough=saturate(lerp(.24,.83,relief.a)-(paving?.16:0));
+                float shine=paving?.17:.058;
+                if(brass){base=dye*(.42+dot(photo,float3(.21,.71,.08))*.57);rough=.32;shine=.28;}
+                if(leaf){base=dye;rough=.88;shine=.035;}
+                float2 bump=(relief.rg*2-1)*(brass||leaf?.095:(paving?.59:.53));
+                n=normalize(n+(u-n*dot(u,n))*bump.x+(v-n*dot(v,n))*bump.y);
+                float3 key=normalize(float3(-.92,1,.22)), rim=normalize(float3(.6,.40,.40));
+                float direct=MoonVisibility(p/_CourtScale.xyz,normalize(i.n));
+                float sky=saturate(n.y*.5+.5);
+                float shadow=lerp(.57,1,relief.b);
+                float3 light=lerp(float3(.103,.122,.16),float3(.245,.32,.445),sky);
+                light+=direct*saturate(dot(n,key))*float3(1.26,1.16,1.07)+saturate(dot(n,rim))*float3(.19,.17,.16);
+                // Arcades shelter the outer edges; the central aisle catches a strip of direct moonlight.
+                if(paving) light*=lerp(1,.77,smoothstep(.24,.54,abs(p.x)));
+                float3 colour=base*light*shadow;
+                colour+=direct*shine*pow(saturate(dot(n,normalize(key+view))),lerp(95,17,rough))*float3(.42,.54,.70);
+                float wick=.95+.033*sin(_CueClock*2.8+p.z*10)+.015*sin(_CueClock*5.1);
+                float z=.165+clamp(round((p.z-.165)/.606),0,2)*.606;
+                float3 lantern=float3(6.48,2.71,.81)*wick;
+                colour+=lampLight(p,n,view,float3(-.38,-.065,z)*_CourtScale.xyz,lantern,base,shine,rough,.76);
+                colour+=lampLight(p,n,view,float3(.38,-.065,z)*_CourtScale.xyz,lantern,base,shine,rough,.76);
+                colour+=lampLight(p,n,view,float3(.40,.265,2.37)*_CourtScale.xyz,float3(.46,.40,.83),base,shine,rough,0);
+                if(brass)colour+=dye*(.065+pow(1-saturate(dot(n,view)),3)*.24);
+                if(flame)colour=dye*(1.47*wick);
+                if(window){
+                    float3 gp=p/_CourtScale.xyz;
+                    float lightPocket=.5+.5*cos(gp.y*13.6+.52*sin(gp.z*8)+gp.x*.5);
+                    float oldGlass=.5+.5*sin(gp.y*85+1.8*sin(gp.x*63+gp.z*69));
+                    colour=dye*(.35+.66*lightPocket+.16*oldGlass);
+                    colour+=float3(.13,.08,.035)*lightPocket*lightPocket;
+                }
+                if(glass){
+                    float2 pane=(p.xy/_CourtScale.xy-float2(.40,.26457))/.11858;
+                    float ripple=.5+.5*sin(pane.x*19+pane.y*9+1.3*sin(pane.y*12)+photo.g*3);
+                    float backlight=saturate(1-length(pane-float2(-.17,.21))*.83);
+                    float reflection=pow(saturate(1-abs(pane.x*.80+pane.y*.43+.26+view.x*.20)*7),2);
+                    colour=dye*(.51+.73*backlight+.43*ripple)+reflection*float3(.14,.17,.19);
+                }
+                float haze=saturate((p.z-.82)*.092);
+                colour+=CourtSpellBounce(p,n,base);
+                colour=lerp(colour,float3(.072,.105,.158),min(.20,haze));
+                float luma=dot(colour,float3(.2126,.7152,.0722));
+                colour=lerp(colour,lerp(luma.xxx,colour,.80)*float3(.52,.54,.71),_Royal);
+                if(flame)colour+=dye.rgb*float3(.55,.28,.10)*wick;
                 #ifdef UNITY_COLORSPACE_GAMMA
                 colour=LinearToSRGB(colour);
                 #endif

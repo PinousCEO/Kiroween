@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Check courtyard asset bindings",
+      "description": "Check Unity texture GUIDs and shader references after a courtyard edit with the editor closed.",
+      "trigger": "PostFileSave",
+      "matcher": "(CourtSurface\\.shader|CourtWicks\\.shader|CourtSpellLight\\.hlsl|MoonFair\\.shader|LanternCourt(\\.SpellLight)?\\.cs|CourtGeometry\\.cs|GateAssets\\.cs|Catalog(PC|Quest)\\.asset|CourtStone[/\\\\][^/\\\\]+\\.meta)$",
+      "action": { "type": "command", "command": "python Tools/check_court_assets.py" },
+      "timeout": 10
+    }
+  ]
+}

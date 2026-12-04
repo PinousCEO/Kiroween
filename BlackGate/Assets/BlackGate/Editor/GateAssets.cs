@@ -27,6 +27,9 @@ namespace BlackGate.EditorTools
         void OnPreprocessTexture()
         {
             if (!assetPath.StartsWith(Art)) return;
+            // These authored imports include linear XY normals, occlusion and roughness
+            // packed in RGBA. Keep their per-map colour space and alpha import settings.
+            if (assetPath.StartsWith(Art + "CourtStone/", StringComparison.Ordinal)) return;
             var t = (TextureImporter)assetImporter;
             string file = Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
             bool character = assetPath.Contains("/Characters/");
@@ -213,6 +216,11 @@ namespace BlackGate.EditorTools
 
             var pc = new List<GateCatalog.Entry>(shared);
             var quest = new List<GateCatalog.Entry>(shared);
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { Art + "CourtStone" }))
+            {
+                var map = Tex(AssetDatabase.GUIDToAssetPath(guid));
+                Add(pc, "court/" + map.name, map);
+            }
             foreach (string name in new[] { "Watcher", "Crawler", "Gargoyle", "Imitator", "Unlit" })
             {
                 string file = name == "Watcher" ? "InterviewerTripo" : name;

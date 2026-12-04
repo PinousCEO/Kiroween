@@ -5,14 +5,14 @@
 - 엔진: Unity 6000.3.13f1 / URP 17.3 (Forward+) / OpenXR + Meta OpenXR / AR Foundation
 - Unity 프로젝트: `BlackGate/`, 게임 코드: `BlackGate/Assets/BlackGate/`
 - 로그라이크의 이전 Windows 검수 캡처는 `QA/RogueRun/`에 있습니다. [첫 카드 선택](QA/RogueRun/draft-1.jpg) · [보스전 승리](QA/RogueRun/victory.jpg)
-- [전투 안뜰 영상](Art/References/GhostHouse-05/courtyard-wave.mp4) · [전투 화면 한 장](Art/References/GhostHouse-05/courtyard-wave.jpg). 모니터 안 유령집의 둥근 창에 불이 켜지고, 호박 가판대와 유리 온실 사이로 첫 적들이 다가옵니다. 게임의 3D 메시와 셰이더를 소프트웨어로 렌더링한 미리보기입니다.
-- [Windows 빌드에서 찍은 첫 카드 선택과 주문](QA/LanternGarden/windows-first-cast.mp4)은 모의 손으로 플레이할 때의 화면입니다. [실행 파일의 모니터 카메라 캡처](QA/LanternGarden/windows-monitor.jpg)에서 안뜰만 볼 수도 있습니다.
+- 05번 타이틀에서 보던 돌다리와 시계창이 그대로 전투 무대가 됩니다. 초롱 위로 불씨가 떠오르고, 유리를 넘어간 주문이 주변 돌에 주문색을 비춥니다. [Windows 전투 영상](Art/References/GhostHouse-05/courtyard-wave.mp4) · [전투 캡처](Art/References/GhostHouse-05/courtyard-wave.jpg) · [같은 시점에서 본 원본과 수정본](QA/LanternGarden/court-comparison.jpg)
+- [Windows 빌드에서 찍은 손과 첫 주문](QA/LanternGarden/windows-first-cast.mp4)은 모의 손으로 플레이할 때의 화면입니다. [실행 파일의 모니터 카메라 캡처](QA/LanternGarden/windows-monitor.jpg)에서 안뜰만 볼 수도 있습니다.
 - [움직이는 초롱 타이틀 · 모니터 영상](Art/References/GhostHouse-05/title-motion.mp4)은 게임의 타이틀 셰이더로 렌더링했습니다. 초롱이 고리에 매달려 흔들리고, 유령이 떠오르면 글자와 명판이 차례로 드러납니다.
 - [플레이어 눈높이에서 본 네 유령 · 8초 영상](Art/References/GhostHouse-05/room-view.mp4)은 게임의 유령 메시와 좌표를 사용한 시뮬레이션입니다. 실제 방이 보일 영역은 회색으로 표시했습니다.
 - [유령의 집 시작 화면과 방 안 동선 · 9초 영상](Art/References/GhostHouse-05/title-visitors.mp4)에서 왼쪽은 모니터, 오른쪽은 실제 게임 좌표를 위에서 본 모습입니다. [선택한 05번 타이틀](Art/References/GhostHouse-05/title-source.png)
 - 첫 주문 세 장이 모니터에서 방으로 넘어오는 경로는 [카드 비행 시안](Art/References/MoonCourt/opening.html)에서 구간별로 볼 수 있습니다. [검수 기록](QA/roguelike-audit.md)
 - **실제 Quest에서는 아직 한 번도 실행하지 않았습니다.** 확인된 것/안 된 것은 [구현계획.md](구현계획.md) 4장
-- 에셋 출처/라이선스: [ASSETS.md](ASSETS.md) · 구조/검증 상태: [구현계획.md](구현계획.md)
+- [Kiro로 이어서 개발하기](KIRO.md) · [실행 및 검수 기록](QA/roguelike-audit.md) · [에셋 출처](ASSETS.md)
 
 ## 1. 바로 실행
 
@@ -29,7 +29,7 @@
 
 모니터에는 05번 시안의 초롱 속 유령과 **START RUN**이 보입니다. 연결과 보정이 끝나면 Quest 패스스루 위로 유령 네 마리가 나타납니다. 방 안 유령의 얼굴에는 짙은 두 눈이 있습니다. 몸이 도는 것보다 먼저 눈길이 친구에게 가고, 방향을 바꾸면 옷자락이 한 박자 뒤따라옵니다. 민트색과 보라색 유령은 어깨 뒤까지 날아가며 술래를 바꿉니다. 작은 하늘색 유령은 꿀빛 유령 뒤에 숨었다가 양옆으로 얼굴을 내밉니다. 시작 전에는 이 장난을 계속 지켜볼 수 있습니다. 시작을 선택하면 제목이 실시간 안뜰로 녹아들고 유령들은 옆으로 흩어집니다. 안뜰에서 작은 불빛 세 개가 모입니다. 각각 이번에 뽑힌 카드의 색으로 빛나며 모니터를 건너 플레이어 앞의 MR 카드에 닿습니다. 이 연출은 4.4초간 진행되며, 0.3초가 지난 뒤 새로 핀치하거나 오른쪽 트리거 또는 PC의 `Space`를 누르면 바로 카드 선택으로 넘어갑니다. 선택은 손을 떼고 다시 누를 때 이루어집니다. 추적이 끊기거나 일시정지하면 연출 시계도 멈춥니다.
 
-카드 선택이 열리면 검지로 가리킨 카드의 금색 테두리가 켜지고 핀치로 배우게 됩니다. 다음 제안은 웨이브 사이에 도착합니다. 모니터 가장자리의 초롱에서 둥근 디딤돌을 따라가면 불이 켜진 유령집이 보입니다. 고개를 옆으로 기울이면 가까운 초롱 너머로 보이는 지붕과 둥근 창의 위치가 달라집니다. 적과 주문이 지나가는 가운데 길은 열려 있습니다.
+카드 선택이 열리면 손으로 가리킨 카드의 금색 테두리가 켜지고, 핀치하면 주문을 배웁니다. 다음 카드는 웨이브 사이에 도착합니다. 모니터 화면 안에는 가까운 황동 초롱, 아치 회랑, 먼 시계탑이 보입니다. 옆으로 고개를 기울이면 초롱 너머로 보이는 아치와 하늘이 달라집니다. 가운데 돌길은 유령을 겨눌 수 있도록 비워 두었습니다.
 
 각 웨이브에서 5마리, 7마리, 9마리를 처치하면 해골 왕이 나타납니다. 현재 소스의 덱은 **직접 쓰는 마법 12종과 패시브 3종**, 총 15장입니다. 첫 세 장은 모두 마법이고, 다음 두 번의 선택에는 패시브가 최대 한 장씩 나옵니다. 웨이브마다 한 장을 배우고, 배운 공격 주문은 전투 중 바꿔 쓸 수 있습니다. 기본탄 Palm Bolt는 처음부터 무료입니다.
 

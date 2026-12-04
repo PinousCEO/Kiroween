@@ -131,6 +131,22 @@ MonoBehaviour:
     asset: {fileID: 2100000, guid: 12f1cd194760a724b975dc4af95a5387, type: 2}
   - key: subject/Watcher
     asset: {fileID: 919132149155446097, guid: 267fdbbc18c15374bb0fc496af80ef13, type: 3}
+  - key: court/Carving
+    asset: {fileID: 2800000, guid: 95a7c47aaacc4b109d10f52c3316cad4, type: 3}
+  - key: court/CarvingRelief
+    asset: {fileID: 2800000, guid: b38519e400f54c8bb6b29deddf6f36f4, type: 3}
+  - key: court/Floor
+    asset: {fileID: 2800000, guid: b8c3e5055dda422fb59cb7de74350a4d, type: 3}
+  - key: court/FloorRelief
+    asset: {fileID: 2800000, guid: 3759cc645312498bbc3a92153f260493, type: 3}
+  - key: court/Lunar
+    asset: {fileID: 2800000, guid: 1d76bbe3a92a4d2ba88d41fcb1f00a30, type: 3}
+  - key: court/Sky
+    asset: {fileID: 2800000, guid: ded6f69a78104bf29fdb7bba3428543a, type: 3}
+  - key: court/Wall
+    asset: {fileID: 2800000, guid: aefced92df1f4835bc863c14f562e5b1, type: 3}
+  - key: court/WallRelief
+    asset: {fileID: 2800000, guid: a7496f140abf4bc4a79bfb3eed6d54f1, type: 3}
   - key: subject/Crawler
     asset: {fileID: 919132149155446097, guid: bf4d6d6c482373c4f924fb3f960cb5f2, type: 3}
   - key: subject/Gargoyle
@@ -143,6 +159,8 @@ MonoBehaviour:
     asset: {fileID: 4800000, guid: 1381de826899adc4b974194bdaddd87b, type: 3}
   - key: shader/BlackGate/CourtSurface
     asset: {fileID: 4800000, guid: 16293b0ef90541988a692f878673a8e9, type: 3}
+  - key: shader/BlackGate/CourtWicks
+    asset: {fileID: 4800000, guid: 31bac71348744dbdab9dd9c283414623, type: 3}
   - key: shader/BlackGate/Glass
     asset: {fileID: 4800000, guid: 017492021ca6b6848910a6374d80caf2, type: 3}
   - key: shader/BlackGate/Glow
