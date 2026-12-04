@@ -165,7 +165,9 @@ def cleaned_court():
     # and porch. Register it to the painter's lens using the rose, door and
     # bridge as controls. This restores *geometry*, including when all the
     # pieces are hidden on frame zero.
-    native = np.asarray(Image.open(RESOURCE/'CourtStandby.jpg').convert('RGB'))
+    # Registration points below belong to the camera photograph used to paint
+    # the approved title. The combat court can change independently.
+    native = np.asarray(Image.open(ORIGINAL.with_name('title-court-source.jpg')).convert('RGB'))
     def register(values, marks, native_marks):
         return np.interp(values,marks,native_marks).astype(np.float32)
     tx,ty=xx*.5,yy*.5

@@ -4,8 +4,7 @@ using UnityEngine.Rendering;
 
 namespace BlackGate
 {
-    // Opaque pieces share one draw per architectural group. Surface type in UV0
-    // distinguishes painted slate, brass, window glass and polished paving.
+    // Shared opaque mesh, with a finish index in UV0 and authored sRGB pigment in COLOR.
     sealed class CourtGeometry
     {
         internal enum Finish { Stone, Brass, Lit, Slate, Paving, Masonry, Foliage }
@@ -14,219 +13,180 @@ namespace BlackGate
         readonly List<Color32> colours=new List<Color32>();
         readonly List<Vector2> surfaces=new List<Vector2>();
         readonly List<int> triangles=new List<int>();
-
         Quaternion rotation=Quaternion.identity;
         Vector3 origin;
-        bool localFrame;
+        const float Tau=Mathf.PI*2;
+
         public void Frame(Vector3 position,float yaw)
         {
-            origin=position;rotation=Quaternion.Euler(0,yaw,0);
-            localFrame=position!=Vector3.zero || yaw!=0;
+            origin=position;
+            rotation=Quaternion.Euler(0,yaw,0);
         }
 
-        void Face(Vector3 a,Vector3 b,Vector3 c,Vector3 d,bool quad,Vector3 outside,Color32 tint,Finish surface)
+        int Vertex(Vector3 p, Vector3 n, Color32 tint, Finish finish,float height=0)
         {
-            if(localFrame)
-            {
-                a=origin+rotation*a;b=origin+rotation*b;c=origin+rotation*c;d=origin+rotation*d;
-                outside=rotation*outside;
-            }
-            Vector3 n=Vector3.Cross(b-a,c-a).normalized;
-            bool invert=Vector3.Dot(n,outside)<0;
-            if(invert)n=-n;
             int i=vertices.Count;
-            vertices.Add(a);vertices.Add(b);vertices.Add(c);
-            if(quad)vertices.Add(d);
-            for(int j=0;j<(quad?4:3);j++)
+            vertices.Add(origin+rotation*p);
+            normals.Add(rotation*n);
+            colours.Add(tint);
+            surfaces.Add(new Vector2((int)finish,height));
+            return i;
+        }
+
+        void Triangle(int a,int b,int c)
+        {
+            var n=Vector3.Cross(vertices[b]-vertices[a],vertices[c]-vertices[a]);
+            if(n.sqrMagnitude<1e-20f)return;
+            bool reverse=Vector3.Dot(n,normals[a]+normals[b]+normals[c])<0;
+            triangles.Add(a);triangles.Add(reverse?c:b);triangles.Add(reverse?b:c);
+        }
+
+        void Join(int left,int right,int count)
+        {
+            for(int j=0;j<count;j++)
             {
-                normals.Add(n); colours.Add(tint); surfaces.Add(new Vector2((int)surface,0));
+                int k=(j+1)%count;
+                Triangle(left+j,left+k,right+j);
+                Triangle(left+k,right+k,right+j);
             }
-            triangles.Add(i);triangles.Add(i+(invert?2:1));triangles.Add(i+(invert?1:2));
-            if(!quad)return;
-            triangles.Add(i);triangles.Add(i+(invert?3:2));triangles.Add(i+(invert?2:3));
-        }
-        void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 normal,Color32 tint,Finish finish)
-            =>Face(a,b,c,d,true,normal,tint,finish);
-        void Tri(Vector3 a,Vector3 b,Vector3 c,Vector3 normal,Color32 tint,Finish finish)
-            =>Face(a,b,c,c,false,normal,tint,finish);
-
-        public void Box(Vector3 centre, Vector3 size, Color32 colour,Finish surface=Finish.Stone)
-            => Box(centre,size,Quaternion.identity,colour,surface);
-        public void Box(Vector3 centre,Vector3 size,Quaternion rotation,Color32 colour,Finish surface)
-        {
-            Vector3 x=rotation*Vector3.right*size.x*.5f,y=rotation*Vector3.up*size.y*.5f,z=rotation*Vector3.forward*size.z*.5f;
-            Quad(centre-x-y-z,centre-x+y-z,centre+x+y-z,centre+x-y-z,-z,colour,surface);
-            Quad(centre-x-y+z,centre-x+y+z,centre+x+y+z,centre+x-y+z,z,colour,surface);
-            Quad(centre-x-y-z,centre-x-y+z,centre-x+y+z,centre-x+y-z,-x,colour,surface);
-            Quad(centre+x-y-z,centre+x-y+z,centre+x+y+z,centre+x+y-z,x,colour,surface);
-            Quad(centre-x+y-z,centre-x+y+z,centre+x+y+z,centre+x+y-z,y,colour,surface);
-            Quad(centre-x-y-z,centre-x-y+z,centre+x-y+z,centre+x-y-z,-y,colour,surface);
         }
 
-        // Sections are defined between two centres, so roof spires can lean.
-        public void Course(Vector3 bottom,Vector3 top,float bottomRadius,float topRadius,int sides,Color32 colour,Finish surface=Finish.Stone)
+        // Successive radius/height pairs are turned around a curved axis. Radius is a
+        // multiplier on each horizontal extent, height on the vertical extent.
+        public void Turn(Vector3 p,Vector3 extent,Vector2[] profile,Color32 tint,Finish finish,
+                         int slices=32,float lean=0,int lobes=0,float groove=0,float drip=0)
         {
-            for(int j=0;j<sides;j++)
+            Vector3 At(Vector2 ring,float a)
             {
-                float a=(j+.5f)*2*Mathf.PI/sides,b=(j+1.5f)*2*Mathf.PI/sides;
-                Vector3 u=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a)),v=new Vector3(Mathf.Cos(b),0,Mathf.Sin(b));
-                Vector3 p=bottom+u*bottomRadius,q=bottom+v*bottomRadius,s=top+u*topRadius,r=top+v*topRadius;
-                if(topRadius<.0001f)Tri(p,q,top,u+v,colour,surface);
-                else
+                float wave=Mathf.Cos(lobes*a);
+                float radius=ring.x*(1+groove*wave);
+                return p+new Vector3(extent.x*(Mathf.Cos(a)*radius+lean*ring.y*ring.y),
+                    extent.y*(ring.y+drip*(1+wave)*.5f*ring.x*ring.x),extent.z*Mathf.Sin(a)*radius);
+            }
+            int previous=vertices.Count;
+            for(int i=0;i<profile.Length;i++)
+            {
+                Vector2 ring=profile[i];
+                Vector2 low=profile[Mathf.Max(0,i-1)],high=profile[Mathf.Min(i+1,profile.Length-1)];
+                int start=vertices.Count;
+                for(int j=0;j<slices;j++)
                 {
-                    Quad(p,q,r,s,u+v,colour,surface);
-                    Tri(top,s,r,Vector3.up,colour,surface);
+                    float a=j*Tau/slices;
+                    var meridian=At(high,a)-At(low,a);
+                    var radial=At(ring,a+.018f)-At(ring,a-.018f);
+                    var normal=Vector3.Cross(meridian,radial);
+                    // Unity's normalized discards millimetre-sized details near the
+                    // glass. Compute this cross product's unit direction explicitly.
+                    var n=normal/Mathf.Max(normal.magnitude,1e-15f);
+                    if(ring.x<.001f)n=i==0?Vector3.down:Vector3.up;
+                    float height=(ring.y-profile[0].y)/Mathf.Max(.0001f,profile[profile.Length-1].y-profile[0].y);
+                    Vertex(At(ring,a),n,tint,finish,height);
                 }
-                if(bottomRadius>.0001f)Tri(bottom,p,q,Vector3.down,colour,surface);
+                if(i>0)Join(previous,start,slices);
+                previous=start;
             }
         }
-        public void Beam(Vector3 start,Vector3 end,float width,float thickness,Color32 tint,Finish surface)
+
+        static readonly Vector2[] fineSphere=SphereProfile(16),midSphere=SphereProfile(12),smallSphere=SphereProfile(8);
+        static Vector2[] SphereProfile(int rows)
         {
-            Vector3 d=end-start;
-            Box((start+end)*.5f,new Vector3(width,d.magnitude,thickness),Quaternion.FromToRotation(Vector3.up,d),tint,surface);
+            var points=new Vector2[rows+1];
+            for(int i=0;i<points.Length;i++)
+            {
+                float a=(i/(float)rows-.5f)*Mathf.PI;
+                points[i]=new Vector2(Mathf.Max(0,Mathf.Cos(a)),Mathf.Sin(a));
+            }
+            return points;
+        }
+        public void Egg(Vector3 p,Vector3 radii,Color32 tint,Finish finish,int slices=24,int lobes=0,float grooves=0)
+            =>Turn(p,radii,slices>=32?fineSphere:slices>=24?midSphere:smallSphere,tint,finish,slices,0,lobes,grooves);
+
+        public void Tube(Vector3[] points,float radius,Color32 tint,Finish finish,int sides=8)
+        {
+            int last=0;
+            for(int i=0;i<points.Length;i++)
+            {
+                var t=(points[Mathf.Min(i+1,points.Length-1)]-points[Mathf.Max(0,i-1)]).normalized;
+                var x=Vector3.Cross(t,Mathf.Abs(t.z)<.84f?Vector3.forward:Vector3.up).normalized;
+                var y=Vector3.Cross(t,x).normalized;
+                int row=vertices.Count;
+                for(int j=0;j<sides;j++)
+                {
+                    float a=j*Tau/sides;
+                    Vector3 n=Mathf.Cos(a)*x+Mathf.Sin(a)*y;
+                    Vertex(points[i]+radius*n,n,tint,finish);
+                }
+                if(i>0)Join(last,row,sides);
+                last=row;
+            }
+        }
+        public void Curve(Vector3 a,Vector3 control,Vector3 b,float radius,Color32 tint,Finish finish,int steps=12)
+        {
+            var points=new Vector3[steps+1];
+            for(int i=0;i<=steps;i++)
+            {
+                float u=i/(float)steps, v=1-u;
+                points[i]=v*v*a+2*u*v*control+u*u*b;
+            }
+            Tube(points,radius,tint,finish);
+        }
+        public void Hoop(Vector3 p,float rx,float ry,float thickness,Color32 tint,Finish finish)
+        {
+            var pts=new Vector3[41];
+            for(int j=0;j<pts.Length;j++){float a=j*Tau/40;pts[j]=p+new Vector3(rx*Mathf.Cos(a),ry*Mathf.Sin(a),0);}
+            Tube(pts,thickness,tint,finish);
         }
 
-        public void Halo(Vector3 p,float width,float height,Color32 colour)
+        // Cast, bevel and cap a front-facing ornamental silhouette, rounded at both
+        // ends. Contours wind counter-clockwise and are star-shaped about zero.
+        public void Cast(Vector3 p,Quaternion q,Vector2[] contour,float depth,float bevel,Color32 tint,Finish finish)
         {
-            var x=Vector3.right*width;var y=Vector3.up*height;
+            int count=contour.Length;
+            var outer=new Vector2[count];
+            for(int i=0;i<count;i++)
+            {
+                var t=(contour[(i+1)%count]-contour[(i+count-1)%count]).normalized;
+                outer[i]=new Vector2(t.y,-t.x);
+            }
+            var offset=new[]{bevel,bevel*.30f,0,0,bevel*.30f,bevel};
+            var z=new[]{0,bevel*.28f,bevel,depth-bevel,depth-bevel*.28f,depth};
+            var sideNormal=new[]{0,.70f,1,1,.70f,0};
+            var capNormal=new[]{-1,-.71f,0,0,.71f,1};
             int first=vertices.Count;
-            Quad(p-x-y,p+x-y,p+x+y,p-x+y,Vector3.back,colour,Finish.Lit);
-            surfaces[first]=Vector2.zero;surfaces[first+1]=Vector2.right;
-            surfaces[first+2]=Vector2.one;surfaces[first+3]=Vector2.up;
-        }
-
-        // Irregular clipped corners, a genuine bevel and a raised face distinguish
-        // worn flagstones at the near lip even when seen at a grazing angle.
-        public void Flag(Vector3 p,float width,float length,float bevel,int seed,Color32 tint)
-        {
-            float x=width*.5f,z=length*.5f;
-            float chip(int i)=>bevel*(1.2f+((seed*(13+i*2)+i*43)&7)*.36f);
-            var corners=new[]{
-                new Vector2(-x+chip(0),-z),new Vector2(x-chip(1),-z),
-                new Vector2(x,-z+chip(1)),new Vector2(x,z-chip(2)),
-                new Vector2(x-chip(2),z),new Vector2(-x+chip(3),z),
-                new Vector2(-x,z-chip(3)),new Vector2(-x,-z+chip(0))};
-            Vector3 point(int i,bool top)
+            for(int r=0;r<6;r++)
             {
-                var v=corners[i];return p+new Vector3(v.x*(top?1-bevel/x:1),top?bevel:0,v.y*(top?1-bevel/z:1));
-            }
-            for(int i=0;i<8;i++)
-            {
-                int j=(i+1)%8;
-                var a=point(i,false);var b=point(j,false);var c=point(j,true);var d=point(i,true);
-                Quad(a,b,c,d,Vector3.up+(a+b-2*p).normalized,tint,Finish.Paving);
-                Tri(p+Vector3.up*bevel,d,c,Vector3.up,tint,Finish.Paving);
-            }
-        }
-        // The folded shoulders of a fallen leaf stand clear of the paving.
-        static readonly Vector2[] leafRim={
-            new Vector2(0,-.64f),new Vector2(.20f,-.42f),new Vector2(.43f,-.51f),new Vector2(.40f,-.31f),
-            new Vector2(.69f,-.29f),new Vector2(.56f,-.10f),new Vector2(.91f,.05f),new Vector2(.65f,.13f),
-            new Vector2(.76f,.39f),new Vector2(.39f,.30f),new Vector2(.37f,.52f),new Vector2(.22f,.42f),
-            new Vector2(.13f,.75f),new Vector2(0,1.03f)};
-        public void AutumnLeaf(Vector3 basePoint,float scale,float turn,float curl,Color32 tint)
-        {
-            Quaternion q=Quaternion.Euler(0,turn,0);
-            Vector3 at(float x,float z)
-            {
-                float height=(.08f+x*x*curl+z*z*.09f+x*z*.14f)*scale;
-                return basePoint+q*new Vector3(x*scale,height,z*scale);
-            }
-            var dark=Color32.Lerp(tint,new Color32(70,38,25,255),.23f);
-            for(int side=-1;side<=1;side+=2)
-            for(int k=1;k<leafRim.Length;k++)
-            {
-                var a=leafRim[k-1];var b=leafRim[k];
-                var ridge=at(0,-.26f);
-                Tri(ridge,at(side*a.x,a.y),at(side*b.x,b.y),Vector3.up,k%3==0||side<0?dark:tint,Finish.Foliage);
-            }
-            Beam(at(0,-.26f)+Vector3.up*.00016f,at(.045f,-.97f),scale*.050f,.00055f,dark,Finish.Foliage);
-        }
-
-        public void LanternGlass(Vector3 centre,float radius,float height)
-        {
-            var hot=new Color32(255,225,157,255);var malt=new Color32(222,148,66,255);var smoke=new Color32(104,77,50,255);
-            const int n=8, columns=4, rows=6;
-            for(int i=0;i<n;i++)
-            {
-                float a=(i+.5f)*Mathf.PI/4,b=(i+1.5f)*Mathf.PI/4;
-                var l=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));var r=new Vector3(Mathf.Cos(b),0,Mathf.Sin(b));
-                Vector3 point(float u,float v)=>centre+Vector3.Lerp(l,r,u)*radius*(1+v*.16f)+Vector3.up*(height*v);
-                Color32 color(float u,float v)
+                int row=vertices.Count;
+                for(int i=0;i<count;i++)
                 {
-                    float wick=Mathf.Exp(-((u-.48f)*(u-.48f)*4+(v-.41f)*(v-.41f)*17));
-                    float soot=Mathf.SmoothStep(0,1,v*.88f)*.76f;
-                    return Color32.Lerp(Color32.Lerp(malt,smoke,soot),hot,wick*.94f);
+                    Vector2 v=contour[i]-outer[i]*offset[r];
+                    var n=new Vector3(outer[i].x*sideNormal[r],outer[i].y*sideNormal[r],capNormal[r]);
+                    Vertex(p+q*new Vector3(v.x,v.y,z[r]),q*n,tint,finish);
                 }
-                for(int y=0;y<rows;y++)
-                for(int x=0;x<columns;x++)
+                if(r>0)Join(row-count,row,count);
+            }
+            int front=Vertex(p,q*Vector3.back,tint,finish),back=Vertex(p+q*Vector3.forward*depth,q*Vector3.forward,tint,finish);
+            for(int i=0;i<count;i++)
+            {
+                int j=(i+1)%count;
+                Triangle(front,first+i,first+j);
+                Triangle(back,first+5*count+i,first+5*count+j);
+            }
+        }
+        public void Tile(Vector3 p,Vector3 size,float radius,float bevel,Quaternion q,Color32 tint,Finish finish)
+        {
+            var points=new Vector2[20];
+            for(int k=0;k<4;k++)
+            {
+                float cx=(k==0||k==3?1:-1)*(size.x*.5f-radius);
+                float cy=(k<2?1:-1)*(size.y*.5f-radius);
+                for(int j=0;j<5;j++)
                 {
-                    float u=(float)x/columns,v=(float)y/rows,x1=(x+1f)/columns,y1=(y+1f)/rows;
-                    int first=vertices.Count;
-                    Quad(point(u,v),point(x1,v),point(x1,y1),point(u,y1),l+r,malt,Finish.Lit);
-                    colours[first]=color(u,v);colours[first+1]=color(x1,v);
-                    colours[first+2]=color(x1,y1);colours[first+3]=color(u,y1);
+                    float a=(k+j*.25f)*Mathf.PI*.5f;
+                    points[k*5+j]=new Vector2(cx+radius*Mathf.Cos(a),cy+radius*Mathf.Sin(a));
                 }
             }
+            Cast(p,q,points,size.z,bevel,tint,finish);
         }
-        public void Extrude(Vector2[] polygon,Vector2 centre,float z,float thickness,Color32 colour,Finish surface)
-        {
-            Vector3 front=new Vector3(centre.x,centre.y,z),back=front+Vector3.forward*thickness;
-            for(int j=0;j<polygon.Length;j++)
-            {
-                Vector2 a=polygon[j],b=polygon[(j+1)%polygon.Length];
-                Vector3 p=new Vector3(a.x,a.y,z),q=new Vector3(b.x,b.y,z),s=p+Vector3.forward*thickness,r=q+Vector3.forward*thickness;
-                Tri(front,p,q,Vector3.back,colour,surface); Tri(back,s,r,Vector3.forward,colour,surface);
-                Quad(p,q,r,s,(p+q)*.5f-front,colour,surface);
-            }
-        }
-
-        // Both sides of a pointed arch come from a circular arc with its
-        // centre on the spring line opposite the first voussoir.
-        public static Vector2 Ogive(float x,float y,float width,int sign,float u)
-        {
-            float a=u*Mathf.PI/3;
-            return new Vector2(x+sign*width*(2*Mathf.Cos(a)-1),y+width*2*Mathf.Sin(a));
-        }
-        public void Arch(float x,float y,float z,float radius,float width,float depth,Color32 stone,Color32 pale,int cuts=11)
-        {
-            for(int side=-1;side<=1;side+=2)
-            for(int j=0;j<cuts;j++)
-            {
-                float a=(j+.012f)/cuts,b=(j+.988f)/cuts;
-                var pts=new[]{Ogive(x,y,radius,side,a),Ogive(x,y,radius+width,side,a),
-                              Ogive(x,y,radius+width,side,b),Ogive(x,y,radius,side,b)};
-                Extrude(pts,(pts[0]+pts[1]+pts[2]+pts[3])*.25f,z,depth,j%5==1?pale:stone,Finish.Stone);
-            }
-        }
-        public void Spandrel(float x,float spring,float z,float radius,float top,float depth,Color32 tint)
-        {
-            for(int side=-1;side<=1;side+=2)
-            for(int i=0;i<10;i++)
-            {
-                var a=Ogive(x,spring,radius,side,i/10f);var b=Ogive(x,spring,radius,side,(i+1)/10f);
-                var pts=new[]{a,b,new Vector2(b.x,top),new Vector2(a.x,top)};
-                Extrude(pts,(pts[0]+pts[1]+pts[2]+pts[3])*.25f,z,depth,tint,Finish.Masonry);
-            }
-        }
-        public void Hoop(Vector3 centre,Quaternion tilt,float radius,float tube,Color32 tint,Finish surface,int slices=48,int cross=8)
-        {
-            Vector3 ringPoint(int i,int k)
-            {
-                float a=2*Mathf.PI*i/slices,b=2*Mathf.PI*k/cross;
-                float r=radius+tube*Mathf.Cos(b);
-                return centre+tilt*new Vector3(r*Mathf.Cos(a),r*Mathf.Sin(a),tube*Mathf.Sin(b));
-            }
-            for(int i=0;i<slices;i++)
-            for(int k=0;k<cross;k++)
-            {
-                float mid=(i+.5f)*2*Mathf.PI/slices;
-                Vector3 axis=centre+tilt*new Vector3(radius*Mathf.Cos(mid),radius*Mathf.Sin(mid),0);
-                Vector3 a=ringPoint(i,k),b=ringPoint(i+1,k),c=ringPoint(i+1,k+1),d=ringPoint(i,k+1);
-                Quad(a,b,c,d,(a+b+c+d)*.25f-axis,tint,surface);
-            }
-        }
-
         public Mesh FinishMesh(string name)
         {
             var mesh=new Mesh{name=name};

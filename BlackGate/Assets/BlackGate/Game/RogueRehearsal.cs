@@ -565,8 +565,11 @@ namespace BlackGate
                 p.z=front?b.min.z:b.max.z;
                 return gate.frame.InverseTransformPoint(part.TransformPoint(p));
             }
-            var near=DepthPoint("Front causeway",true);var far=DepthPoint("Clock sanctuary",false);
-            var moonMap=court.Find("Front causeway").GetComponent<MeshRenderer>().sharedMaterial.GetTexture("_MoonDepth") as RenderTexture;
+            var near=DepthPoint(LanternCourt.PathMeshName,true);
+            var far=DepthPoint(LanternCourt.HouseMeshName,false);
+            var paint=court.Find(LanternCourt.PathMeshName).GetComponent<MeshRenderer>().sharedMaterial;
+            Require(paint.shader.isSupported && paint.shader.name=="BlackGate/CourtSurface","court paint is available on the monitor renderer");
+            var moonMap=paint.GetTexture("_MoonDepth") as RenderTexture;
             Require(moonMap && moonMap.IsCreated(),"court shadow map is resident");
             var shadowCheck=RenderTexture.GetTemporary(160,160,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Linear);
             var previousTarget=RenderTexture.active;
@@ -584,7 +587,7 @@ namespace BlackGate
             finally{RenderTexture.active=previousTarget;RenderTexture.ReleaseTemporary(shadowCheck);Destroy(depths);}
             float Disparity(Vector3 point)=>.064f/(point.z-sim.eye.z);
             Require(near.z>0 && near.z<.12f && far.z>2.5f && Disparity(near)>Disparity(far)*3,
-                "causeway and clock keep depth and stereo parallax: "+near.z+" / "+far.z);
+                "garden path and ghost house keep depth and stereo parallax: "+near.z+" / "+far.z);
             var anchor=new GameObject("Isolated headset draft").transform;
             anchor.SetPositionAndRotation(gate.frame.position,gate.frame.rotation);
             var measured=new GateBoundary(anchor){size=gate.size};
@@ -1108,6 +1111,8 @@ namespace BlackGate
                         }
                         if(still!=null && still.StartsWith("bone-king-"))Debug.Log("ROGUE FILM "+still+" frame "+frame);
                         if(still!=null)File.WriteAllBytes(Path.Combine(Evidence,still+".jpg"),bytes);
+                        if(still=="wave-two")
+                            File.WriteAllBytes(Path.Combine(Evidence,"wave-two-monitor.jpg"),RoguePicture(pcCam,target,image));
                     }
                     else if (frame>15 && (run.phase==RoguePhase.Wave || run.phase==RoguePhase.Boss))
                     {
