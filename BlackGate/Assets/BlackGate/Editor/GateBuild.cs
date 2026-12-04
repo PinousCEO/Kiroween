@@ -98,6 +98,13 @@ namespace BlackGate.EditorTools
         public static void Checks()
         {
             RogueRuleChecks.Run();
+            foreach (string plate in new[] { "Lantern", "Lettering", "Mascot", "Plaque" })
+            {
+                string path = GateAssets.Root + "Resources/" + RogueOpening.TitleFolder + plate + ".png";
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                Check(importer != null && importer.alphaSource == TextureImporterAlphaSource.FromInput &&
+                    importer.DoesSourceTextureHaveAlpha(), "title cutout needs source alpha: " + plate);
+            }
             // ---- boundary: a measured rectangle becomes a frame, and its corners land on the corners of the picture
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var gate = new GateBoundary(new GameObject("Boundary").transform);

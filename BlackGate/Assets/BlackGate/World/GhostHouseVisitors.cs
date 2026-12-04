@@ -105,15 +105,16 @@ namespace BlackGate
         readonly Transform[] figures=new Transform[GhostHouseFlight.Count];
         readonly Material[] fabrics=new Material[GhostHouseFlight.Count];
         readonly Mesh shroud;
-        static readonly int Clock=Shader.PropertyToID("_CueClock");
-        static readonly int Bend=Shader.PropertyToID("_Bend");
+        static readonly int Motion=Shader.PropertyToID("_VeilMotion");
+        static readonly int Eyes=Shader.PropertyToID("_Eyes");
+        static readonly int Lamp=Shader.PropertyToID("_LampDirection");
 
         public GhostHouseVisitors(Kit kit,Transform frame)
         {
             root=Kit.Node(frame,"Lantern house visitors",Vector3.zero,Realm.RoomLayer);
             root.gameObject.SetActive(false);
-            shroud=GhostPortal.MakeShroud();
-            var shader=kit.Shader("BlackGate/Apparition");
+            shroud=LanternVeil.Create();
+            var shader=kit.Shader("BlackGate/LanternVisitor");
             for(int i=0;i<figures.Length;i++)
             {
                 var cloth=fabrics[i]=kit.Own(new Material(shader));
@@ -142,14 +143,23 @@ namespace BlackGate
                 float clock=w.cueTime;
                 Vector3 p=GhostHouseFlight.Position(i,clock,w.seat,w.size,age);
                 t.localPosition=p;
-                float facing=GhostHouseFlight.Facing(i,clock,w.seat,w.size,age);
+                // The eyes acquire the other ghost just before the body turns.
+                float facing=GhostHouseFlight.Facing(i,Mathf.Max(0,clock-.16f),w.seat,w.size,age);
+                var friend=GhostHouseFlight.Position(i^1,clock,w.seat,w.size,age)-p;
                 float nod=Mathf.Sin(clock*2.2f+i);
-                t.localRotation=Quaternion.Euler(4*nod,facing,6*Mathf.Cos(clock*1.6f+i));
+                var rotation=Quaternion.Euler(3*nod,facing,5*Mathf.Cos(clock*1.6f+i));
+                t.localRotation=rotation;
                 float scale=GhostHouseFlight.Scale(i,clock,age)*GhostHouseFlight.EyeVisibility(Vector3.Distance(p,w.eye));
                 t.localScale=new Vector3(1-.026f*nod,1+.045f*nod,1-.026f*nod)*scale;
+                var localFriend=Quaternion.Inverse(rotation)*friend.normalized;
+                var previous=GhostHouseFlight.Position(i,Mathf.Max(0,clock-.07f),w.seat,w.size,age);
+                var drag=Quaternion.Inverse(rotation)*Vector3.ClampMagnitude((previous-p)*5f,.19f);
+                float blinkPhase=Mathf.Repeat(clock+i*1.43f,4.35f+.37f*i);
+                float eyeOpen=Mathf.SmoothStep(.12f,1,Mathf.InverseLerp(.025f,.118f,Mathf.Abs(blinkPhase-1.8f)));
                 var cloth=fabrics[i];
-                cloth.SetFloat(Clock,clock);
-                cloth.SetVector(Bend,new Vector4(-.105f*Mathf.Sin(clock*1.65f+i),0,-.085f,0));
+                cloth.SetVector(Eyes,new Vector4(localFriend.x*.044f,localFriend.y*.026f,eyeOpen,0));
+                cloth.SetVector(Motion,new Vector4(drag.x,drag.z,clock,i*1.72f));
+                cloth.SetVector(Lamp,root.TransformDirection(-p.normalized));
             }
         }
 
@@ -157,6 +167,96 @@ namespace BlackGate
         {
             if(root)Object.Destroy(root.gameObject);
             if(shroud)Object.Destroy(shroud);
+        }
+    }
+
+    // A closed veil with a domed crown, rolled petal hem and a cupped underside.
+    // Analytic sample normals join both sides of the UV seam, including under the hem.
+    public static class LanternVeil
+    {
+        public const int Sectors=48, Bands=28;
+        public static readonly Bounds AnimatedBounds=new Bounds(new Vector3(0,.04f,0),new Vector3(1.75f,1.75f,1.75f));
+        static float Cubic(float a,float b,float c,float d,float t)
+        {
+            float s=1-t;
+            return s*s*s*a+3*s*s*t*b+3*s*t*t*c+t*t*t*d;
+        }
+
+        static Vector3 Surface(float angle,float h)
+        {
+            float radius,y;
+            if(h<.16f)
+            {
+                float t=h/.16f;
+                radius=Cubic(0,.30f,.57f,.57f,t);
+                y=Cubic(-.39f,-.39f,-.70f,-.47f,t);
+            }
+            else if(h<.55f)
+            {
+                float t=(h-.16f)/.39f;
+                radius=Cubic(.57f,.57f,.51f,.51f,t);
+                y=Cubic(-.47f,-.25f,-.025f,.155f,t);
+            }
+            else
+            {
+                float t=(h-.55f)/.45f*Mathf.PI*.5f;
+                radius=.51f*Mathf.Cos(t);
+                y=.155f+.57f*Mathf.Sin(t);
+            }
+            float skirt=Mathf.SmoothStep(0,1,Mathf.Clamp01((.53f-h)/.37f))
+                *Mathf.SmoothStep(0,1,Mathf.Clamp01(radius/.47f));
+            float pleat=Mathf.Cos(angle*4+.35f+.45f*h);
+            radius*=1+skirt*(.064f*pleat+.025f*Mathf.Sin(3*angle-.45f));
+            y-=skirt*(.079f*pleat+.021f*Mathf.Cos(3*angle-.45f));
+            return new Vector3(radius*Mathf.Sin(angle),y,radius*.89f*Mathf.Cos(angle)-.045f*skirt);
+        }
+
+        public static void BuildGeometry(out Vector3[] vertices,out Vector3[] normals,out Vector2[] tex,out int[] triangles)
+        {
+            int stride=Sectors+1;
+            vertices=new Vector3[stride*(Bands+1)];
+            normals=new Vector3[vertices.Length];
+            tex=new Vector2[vertices.Length];
+            triangles=new int[Sectors*(Bands-1)*6];
+            int write=0;
+            for(int j=0;j<=Bands;j++)
+            {
+                float h=j/(float)Bands;
+                for(int i=0;i<=Sectors;i++)
+                {
+                    int index=j*stride+i;
+                    float u=i/(float)Sectors, angle=(u-.5f)*2*Mathf.PI;
+                    vertices[index]=Surface(angle,h);
+                    tex[index]=new Vector2(u,h);
+                    if(j==0 || j==Bands)
+                        normals[index]=j==0?Vector3.down:Vector3.up;
+                    else
+                    {
+                        var longitude=Surface(angle+.001f,h)-Surface(angle-.001f,h);
+                        var latitude=Surface(angle,h+.001f)-Surface(angle,h-.001f);
+                        normals[index]=Vector3.Cross(longitude.normalized,latitude.normalized).normalized;
+                    }
+                    if(i==Sectors || j==Bands)continue;
+                    if(j>0)
+                    {
+                        triangles[write++]=index; triangles[write++]=index+1; triangles[write++]=index+stride;
+                    }
+                    if(j<Bands-1)
+                    {
+                        triangles[write++]=index+1; triangles[write++]=index+stride+1; triangles[write++]=index+stride;
+                    }
+                }
+            }
+        }
+
+        public static Mesh Create()
+        {
+            BuildGeometry(out var vertices,out var normals,out var tex,out var triangles);
+            var veil=new Mesh{name="Lantern spirit · pearl veil"};
+            veil.vertices=vertices; veil.normals=normals; veil.uv=tex; veil.triangles=triangles;
+            // Vertex animation includes a small cloth displacement outside the rest pose.
+            veil.bounds=AnimatedBounds;
+            return veil;
         }
     }
 }

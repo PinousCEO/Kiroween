@@ -722,7 +722,8 @@ namespace BlackGate
         void TickRogueTitle(RogueRun run,float t,bool pick,bool ignore)
         {
             // Ignore input captured during survey, initialization, or a reconnect.
-            bool prepared=stage.RogueArenaReady && (!live || (head.reportsArenaReady && head.readyArenaSeed==run.seed));
+            bool prepared=stage.RogueArenaReady && stage.RogueTitlePlaqueVisible
+                && (!live || (head.reportsArenaReady && head.readyArenaSeed==run.seed));
             bool armed=prepared && run.titleReady && !ignore;
             run.titleReady=prepared;
             var mouse=Mouse.current;

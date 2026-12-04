@@ -8,9 +8,11 @@ namespace BlackGate
     {
         public const float Duration=4.40f, Flight=1.65f;
         public const string CourtCapture="RogueOpening/CourtStandby";
-        public const string TitleCapture="RogueOpening/GhostHouseTitle";
+        public const string TitleFolder="RogueOpening/Title05/";
+        public const string TitleCourt=TitleFolder+"Court";
         public const float TitleAspect=1672f/941f;
         public const float CourtFade=.65f;
+        public const float PlaqueVisibleAt=1.20f;
         // Coordinates of the clickable brass plaque in the source artwork, bottom-left origin.
         public static readonly Rect StartPlaque=Rect.MinMaxRect(.532f,.183f,.882f,.329f);
 
@@ -100,33 +102,47 @@ namespace BlackGate
         }
     }
 
-    // Only the PC covers its camera with the last loading frame. Once the live
-    // court is ready the cover fades away across the whole calibrated screen.
+    // This material is rendered on the physical monitor. Room companions are
+    // drawn separately by the headset over its passthrough camera.
     sealed class RogueOpeningPanel
     {
         readonly Transform panel;
         readonly Material ink;
-        readonly Texture2D capture,title;
+        readonly Texture2D capture,courtyard;
+        readonly bool completeTitle;
         static readonly int Frame=Shader.PropertyToID("_CourtFrame");
-        static readonly int Plaque=Shader.PropertyToID("_StartPlaque");
+        static readonly int Motion=Shader.PropertyToID("_TitleMotion");
+        static readonly int View=Shader.PropertyToID("_TitleView");
+        bool houseVisible,readyBefore;
+        float titleClock,focusAmount,welcomeAt=-1;
+        Vector2 viewOffset;
         float revealedAt=-1;
         public bool Visible => panel.gameObject.activeSelf;
+        public bool PlaqueVisible => houseVisible && titleClock>=RogueOpening.PlaqueVisibleAt;
         public RogueOpeningPanel(Kit kit,Transform frame)
         {
             ink=kit.Own(new Material(kit.Shader("BlackGate/CourtStandby")));
-            panel=kit.Panel(frame,"Lantern Court loading frame",Vector3.zero,Quaternion.identity,
+            panel=kit.Panel(frame,"Lantern house title stage",Vector3.zero,Quaternion.identity,
                 Vector2.one,ink,GlassComposite.Layer,Realm.ScreenLight);
             capture=Resources.Load<Texture2D>(RogueOpening.CourtCapture);
-            title=Resources.Load<Texture2D>(RogueOpening.TitleCapture);
-            Rect plaque=RogueOpening.StartPlaque;
-            ink.SetVector(Plaque,new Vector4(plaque.xMin,plaque.yMin,plaque.xMax,plaque.yMax));
+            courtyard=Resources.Load<Texture2D>(RogueOpening.TitleCourt);
+            completeTitle=courtyard && SetPlate("_LanternTex","Lantern") && SetPlate("_LetteringTex","Lettering")
+                && SetPlate("_MascotTex","Mascot") && SetPlate("_PlaqueTex","Plaque");
+            if (!completeTitle) Debug.LogError("Missing an illustration plate in "+RogueOpening.TitleFolder);
+        }
+
+        bool SetPlate(string property,string name)
+        {
+            var image=Resources.Load<Texture2D>(RogueOpening.TitleFolder+name);
+            if (image) ink.SetTexture(property,image);
+            return image;
         }
 
         public void Apply(GateWire w,bool opening,bool standby)
         {
             bool atTitle=w.rogue?.phase==RoguePhase.Title;
             bool useTitle=standby || w.rogue?.titleStarted==true;
-            var texture=useTitle?title:capture;
+            var texture=useTitle && courtyard ? courtyard : capture;
             if (opening) revealedAt=w.rogue.openingReady ? w.rogue.phaseAt : -1;
             else if (atTitle || !w.Is(Cue.RogueRun)) revealedAt=-1;
             // Skip unlocks the draft immediately. Finish any short pending
@@ -135,7 +151,11 @@ namespace BlackGate
             bool blending=revealedAt>=0 && age<RogueOpening.CourtFade;
             bool visible=texture && (atTitle || standby || (opening && revealedAt<0) || blending);
             if (panel.gameObject.activeSelf!=visible) panel.gameObject.SetActive(visible);
-            if (!visible) return;
+            if (!visible)
+            {
+                houseVisible=false;
+                return;
+            }
             const float depth=.002f;
             float eyeDistance=Mathf.Max(.045f,-w.eye.z);
             float overscan=1+depth/eyeDistance;
@@ -145,8 +165,34 @@ namespace BlackGate
             float ratio=displayAspect*texture.height/texture.width;
             Vector2 uv=useTitle?RogueOpening.TitleUVScale(displayAspect):new Vector2(Mathf.Min(1,ratio),Mathf.Min(1,1/ratio));
             ink.mainTexture=texture;
-            float focus=atTitle && !w.paused && w.rogue.titleFocus ? 1f : 0f;
-            ink.SetVector(Frame,new Vector4(uv.x,uv.y,1-Mathf.SmoothStep(0,1,age/RogueOpening.CourtFade),focus));
+            ink.SetVector(Frame,new Vector4(uv.x,uv.y,1-Mathf.SmoothStep(0,1,age/RogueOpening.CourtFade),0));
+            if (useTitle)
+            {
+                if (!houseVisible)
+                {
+                    titleClock=focusAmount=0;
+                    viewOffset=Vector2.zero;
+                    welcomeAt=-1;
+                    readyBefore=false;
+                }
+                // The waiting title already plays while the Quest survey runs.
+                // Once the run exists, pausing or losing tracking freezes the
+                // illustration along with the room visitors. A new run restages it.
+                float dt=standby || !w.paused ? Mathf.Min(Time.unscaledDeltaTime,.1f) : 0f;
+                titleClock+=dt;
+                bool ready=atTitle && w.rogue.titleReady;
+                if (ready && !readyBefore) welcomeAt=titleClock;
+                readyBefore=ready;
+                float focused=atTitle && w.rogue.titleFocus ? 1f : 0f;
+                focusAmount=Mathf.MoveTowards(focusAmount,focused,dt*5);
+                Vector3 offset=w.eye-w.seat;
+                var aim=new Vector2(Mathf.Clamp(offset.x/.20f,-1,1),Mathf.Clamp(offset.y/.14f,-1,1));
+                viewOffset=Vector2.Lerp(viewOffset,aim,1-Mathf.Exp(-7*dt));
+                ink.SetVector(Motion,new Vector4(titleClock,focusAmount,revealedAt>=0?age:-1,
+                    welcomeAt>=0 ? titleClock-welcomeAt : -1));
+            }
+            houseVisible=useTitle;
+            ink.SetVector(View,new Vector4(viewOffset.x,viewOffset.y,useTitle && completeTitle ? 1 : 0,0));
         }
 
         public void Dispose() { if(panel) Object.Destroy(panel.gameObject); }

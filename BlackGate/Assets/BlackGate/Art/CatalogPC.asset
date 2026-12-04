@@ -147,6 +147,8 @@ MonoBehaviour:
     asset: {fileID: 4800000, guid: 017492021ca6b6848910a6374d80caf2, type: 3}
   - key: shader/BlackGate/Glow
     asset: {fileID: 4800000, guid: 9ced6bb84d15d2947a4b91fc2b920432, type: 3}
+  - key: shader/BlackGate/LanternVisitor
+    asset: {fileID: 4800000, guid: e521080b5f334712a584304d3fcfe687, type: 3}
   - key: shader/BlackGate/LanternSky
     asset: {fileID: 4800000, guid: 088078aafd8d3f6418326d3b7564b6cc, type: 3}
   - key: shader/BlackGate/MoonFair

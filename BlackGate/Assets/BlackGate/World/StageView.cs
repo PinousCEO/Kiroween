@@ -32,6 +32,7 @@ namespace BlackGate
         RogueDraft draft;
         RogueOpeningPanel openingPanel;
         public bool DrawingCourtCapture => openingPanel!=null && openingPanel.Visible;
+        public bool RogueTitlePlaqueVisible => openingPanel!=null && openingPanel.PlaqueVisible;
         int firstOpeningFrame=-1;
         public bool RogueArenaReady => rogue!=null && (draft!=null || !headset && preview==null);
         public static bool SteadyLight;      // look-development renders: no flicker, no blackout

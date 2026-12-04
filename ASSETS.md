@@ -6,7 +6,7 @@
 
 ## 유령의 집 시작 화면
 
-플레이어가 고른 05번 초롱 그림을 모니터 타이틀로 사용합니다. 방 안 유령 네 마리는 게임의 기존 유령 메시와 표정 셰이더를 공유하며 색과 비행 동작을 달리합니다. [타이틀 원화](BlackGate/Assets/BlackGate/Resources/RogueOpening/GhostHouseTitle.png) · [유령의 동작](BlackGate/Assets/BlackGate/World/GhostHouseVisitors.cs)
+05번 초롱 그림에서 철제 초롱, 금빛 제목, 글자에 매달린 유령, 황동 시작 명판을 각각 분리했습니다. 원래 가려진 안뜰은 게임의 안뜰 캡처로 복원했습니다. 모니터 셰이더가 이 다섯 층을 합성하고 초롱 속 유령과 불티를 그립니다. 방 안 유령 네 마리는 눈 두 개와 둥근 주름 자락이 있는 입체 모델을 공유합니다. [분리 도구](Tools/bake_lantern_title.py) · [모니터 애니메이션](BlackGate/Assets/BlackGate/Shaders/LanternTitle.hlsl) · [방 안 유령 재질](BlackGate/Assets/BlackGate/Shaders/LanternVisitor.shader) [타이틀 원화](Art/References/GhostHouse-05/title-source.png) · [유령의 동작](BlackGate/Assets/BlackGate/World/GhostHouseVisitors.cs)
 
 ## 1. 캐릭터
 

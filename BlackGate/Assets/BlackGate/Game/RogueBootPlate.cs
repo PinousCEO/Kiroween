@@ -4,7 +4,8 @@ using UnityEngine;
 
 namespace BlackGate
 {
-    // Show the selected lantern title as soon as the first PC frame is available.
+    // The clear court plate arrives first. The stage assembles the hanging
+    // lantern and animated lettering as soon as scene construction finishes.
     // The headset shows passthrough until a surveyed surface is available.
     public sealed class RogueBootPlate : MonoBehaviour
     {
@@ -28,7 +29,7 @@ namespace BlackGate
 
         IEnumerator PaintThenInitialize(Action initialize)
         {
-            var request = Resources.LoadAsync<Texture2D>(RogueOpening.TitleCapture);
+            var request = Resources.LoadAsync<Texture2D>(RogueOpening.TitleCourt);
             yield return request;
             court = request.asset as Texture2D;
             // Allow the plate to reach a rendered frame before synchronous scene construction.
