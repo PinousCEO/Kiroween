@@ -1,8 +1,10 @@
 """Check the monitor courtyard's serialized Unity dependencies without opening Unity."""
 
+import argparse
 from pathlib import Path
 import re
 import sys
+import zipfile
 
 
 ASSETS = Path(__file__).resolve().parents[1] / "BlackGate/Assets/BlackGate"
@@ -27,11 +29,18 @@ def read_catalog(path):
     return entries
 
 
-def check(assets):
+def check(assets, apk=None):
     art = assets / "Art"
     pc = read_catalog(art / "CatalogPC.asset")
     quest = read_catalog(art / "CatalogQuest.asset")
     errors = []
+    if apk is not None:
+        with zipfile.ZipFile(apk) as archive:
+            entries = set(archive.namelist())
+        if "assets/bin/Data/globalgamemanagers" not in entries or not any(
+            re.fullmatch(r"assets/bin/Data/[a-f0-9]{32}", entry) for entry in entries
+        ):
+            errors.append(f"{apk}: expected Unity APK with GUID-named player data")
     files = {f"court/{Path(name).stem}": art / "CourtStone" / name for name in TEXTURES}
     files.update({f"shader/BlackGate/{name}": assets / "Shaders" / f"{name}.shader" for name in SHADERS})
     for key, file in files.items():
@@ -43,6 +52,8 @@ def check(assets):
         guid = re.search(r"(?m)^guid: ([0-9a-f]{32})$", importer)
         if not guid or pc.get(key) != guid.group(1):
             errors.append(f"{key}: CatalogPC.asset must reference {file.name}'s GUID")
+        if apk is not None and guid and key.startswith("court/") and f"assets/bin/Data/{guid.group(1)}" in entries:
+            errors.append(f"{apk}: contains monitor-only map {file.name}")
         if file.stem.endswith("Relief") and not re.search(r"(?m)^\s*sRGBTexture: 0$", importer):
             errors.append(f"{file.name}: packed relief must be imported as linear data")
     for key in quest:
@@ -52,11 +63,16 @@ def check(assets):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--apk", type=Path, help="also check the packaged Android player data for monitor-only maps")
+    args = parser.parse_args()
     try:
-        problems = check(ASSETS)
-    except (OSError, ValueError) as error:
+        problems = check(ASSETS, args.apk)
+    except (OSError, ValueError, zipfile.BadZipFile) as error:
         problems = [str(error)]
     if problems:
         print("\n".join(problems), file=sys.stderr)
         sys.exit(1)
     print("Courtyard asset bindings OK: 8 monitor maps, 3 shader references, linear relief, no court maps in Quest catalog.")
+    if args.apk is not None:
+        print(f"Quest package checked: none of the 8 monitor map GUIDs found in {args.apk}.")

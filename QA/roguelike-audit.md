@@ -43,6 +43,10 @@ HTML은 게임의 비행 경로와 시간을 옮긴 모션 시안이다. 모니�
 
 ## 무엇을 어디까지 검증했나
 
+최신 [Quest APK](../Builds/Quest/BlackGate.apk)는 150,505,678바이트이며 SHA-256은 `135e3b9e69ebfe5ccd5f052de3fc9498dbc0a2ea2e340241c6d6dd4a4146583a`다. Unity Android ARM64 빌드는 오류 0개로 종료됐다. 패키지 ID `com.pinous.blackgate.quest`, 최소 API 32·대상 API 34, OpenXR·핸드 트래킹 라이브러리, 패스스루 기능, 기존 APK와 동일한 서명 인증서를 검사했다. IL2CPP 메타데이터에서 `RogueRun`, `RogueOpening`, `RogueDraft`, `SoulBombs`, `RoyalWarden`을 확인했다.
+
+기존 Gradle 캐시에는 PC 안뜰용 텍스처 8개가 남아 있었다. 새 Quest 플레이어가 생성한 데이터 목록과 대조해 이 8개를 제외하고 Gradle로 다시 패키징했다. 최종 APK의 나머지 639개 엔트리는 모두 첫 Unity 빌드와 SHA-256이 같았다. `python Tools/check_court_assets.py --apk Builds/Quest/BlackGate.apk`로 배포 파일에 해당 텍스처가 없음을 다시 검사할 수 있다. 패키징 뒤 편집한 타이틀 및 주문 조명 소스는 이 APK와 Windows 배포본의 검증 범위에서 제외한다.
+
 | 대상 | 결과와 범위 |
 | --- | --- |
 | 현재 Windows 플레이어 | 최종 Unity 빌드의 배포 파일 197개를 대조했고 달라진 9개의 SHA-256을 확인했다. 비표시 Windows 데스크톱에서 D3D11 WARP로 1,541 게임 프레임을 실행했다. 세 번의 드래프트, 세 웨이브와 적 21마리, 마나를 쓰는 현실 적 회수, 보스의 피격·회피·승리, 재도전 패배와 추적 복구를 통과했다. 같은 PC의 헤드셋 모의 클라이언트가 UDP 스냅샷 1,459개를 수신했다. 손과 머리 입력은 모의했다. [최종 실행 결과](LanternGarden/windows-run.txt) · [첫 주문](LanternGarden/windows-first-cast.mp4) · [모니터 카메라](LanternGarden/windows-monitor.jpg) |
