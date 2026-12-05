@@ -9,21 +9,19 @@ namespace BlackGate
     public static class GhostHouseFlight
     {
         public const int Count=8;
-        public const float PortalClosed=3.75f, Departed=5.50f;
-        public const float CourtFlight=2.38f;
-        const float FlightDuration=1.68f, GlassFraction=.80f;
+        public const float PortalClosed=4.17f, CourtFlight=2.56f;
+        const float FlightDuration=2.24f, GlassFraction=.84f, CaptureFraction=.27f;
+        const float SpiralSeconds=(GlassFraction-CaptureFraction)*FlightDuration;
+        const float Sweep=1.35f*2*Mathf.PI;
+        const float StartSweepRate=.45f, EndSweepRate=1.23f;
+        const float AlignedFraction=.22f;
+        const float ApproachSweep=.5f*Sweep*StartSweepRate*CaptureFraction/(GlassFraction-CaptureFraction);
+        public static float Departed => CrossAge(Count-1)+CourtFlight;
         static float Launch(int slot) => .37f+.17f*slot;
         public static float Flight(int slot,float age) => Mathf.Clamp01((age-Launch(slot))/FlightDuration);
+        public static bool FollowsTangent(int slot,float age) => Flight(slot,age)>=AlignedFraction;
         public static float CrossAge(int slot) => Launch(slot)+FlightDuration*GlassFraction;
         public static Vector3 PortalCentre(Vector2 size) => new Vector3(0,size.y*.065f,0);
-        // Where the spirits wheel round and look back, in fractions of the
-        // physical monitor. Distinct lanes let the player follow one face.
-        static readonly Vector2[] lanes={
-            new Vector2(-.30f,.14f),new Vector2(.28f,-.11f),
-            new Vector2(-.16f,-.19f),new Vector2(.13f,.24f),
-            new Vector2(-.37f,-.06f),new Vector2(.36f,.11f),
-            new Vector2(-.14f,.20f),new Vector2(.11f,-.18f)
-        };
         static readonly Color[] colours = {
             new Color32(131,229,219,255), new Color32(199,180,244,255),
             new Color32(255,208,145,255), new Color32(161,207,248,255),
@@ -34,6 +32,8 @@ namespace BlackGate
 
         static float Ease(float t,float begin,float end) =>
             Mathf.SmoothStep(0,1,Mathf.InverseLerp(begin,end,t));
+
+        static float Unwind(float seconds) => Sweep*EndSweepRate/SpiralSeconds*seconds/(1+2.15f*seconds);
 
         static float Peek(float t)
         {
@@ -97,58 +97,59 @@ namespace BlackGate
 
         public static Vector3 Position(int slot,float cueTime,Vector3 seat,Vector2 monitor,float openingAge=-1f)
         {
-            Vector3 p=HangOut(slot,cueTime,seat,monitor);
-            p.z=Mathf.Min(-.115f,p.z);
             float u=Flight(slot,openingAge);
-            if(u<=0)return p;
+            Vector3 launch=HangOut(slot,u<=0?cueTime:cueTime-openingAge+Launch(slot),seat,monitor);
+            launch.z=Mathf.Min(-.115f,launch.z);
+            if(u<=0)return launch;
             var centre=PortalCentre(monitor);
-            float aperture=Mathf.Min(monitor.x,monitor.y)*.24f;
-            float winding=(slot%2==0?1:-1);
-            float angle=slot*2.40f+winding*Mathf.Max(0,u-.42f)*5.6f;
-            Vector3 spiral=new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0);
-            float entryDepth=Mathf.Min(.21f,Mathf.Max(.08f,-seat.z*.34f));
+            float aperture=GhostHouseMouth.Radius(monitor);
+            float intakeRadius=Mathf.Clamp(aperture*2.42f,.125f,.28f);
+            float throatRadius=aperture*(.32f+.05f*(slot%3));
+            float entryDepth=Mathf.Clamp(-seat.z*.40f,.085f,.29f);
+            var initial=new Vector2(launch.x-centre.x,(launch.y-centre.y)/.90f);
+            float initialAngle=Mathf.Atan2(initial.y,initial.x);
+            float startAngle=initialAngle+ApproachSweep;
+            float spiralTime=Mathf.Clamp01((u-CaptureFraction)/(GlassFraction-CaptureFraction));
+            float angle=startAngle+Sweep*spiralTime*(StartSweepRate+spiralTime*(.87f-.32f*spiralTime));
+            float radius=Mathf.Lerp(intakeRadius,throatRadius,Mathf.SmoothStep(0,1,spiralTime));
             float insideTime=openingAge-CrossAge(slot);
             if(insideTime>=0)
             {
-                // Continue at precisely the incoming speed. Then bank across
-                // the courtyard, glance back, and fly off under the far arch.
-                float speed=entryDepth*2.7f/(FlightDuration*(GlassFraction-.42f));
-                float onward=Ease(insideTime,1.44f,CourtFlight);
-                float depth=speed*insideTime/(1+1.1f*insideTime)+onward*.88f;
-                float bank=Ease(insideTime,0,.81f);
-                var lane=lanes[slot];
-                float bob=Mathf.Sin(insideTime*5.6f+slot)*.031f;
-                var offset=new Vector3(monitor.x*lane.x*(1-.85f*onward),
-                    monitor.y*((lane.y+bob)*(1-onward)+.095f*onward),0)*bank;
-                var mark=centre+offset;
-                // Preserve the composition on both narrow and wide monitors
-                // while leaving the 3-D path anchored when the head moves.
-                float perspective=depth/Mathf.Max(.25f,-seat.z);
-                return new Vector3(mark.x+(mark.x-seat.x)*perspective,
-                    mark.y+(mark.y-seat.y)*perspective,depth);
+                // Keep the exact angular and axial velocity through the glass.
+                // The vortex unwinds into eight outward arcs down the courtyard.
+                float depth=entryDepth*2.7f/SpiralSeconds*insideTime+.50f*insideTime*insideTime;
+                float unwind=Unwind(insideTime);
+                angle+=unwind;
+                float spread=1-Mathf.Exp(-3.2f*insideTime*insideTime);
+                // Neighbours that joined from the same side fan out toward
+                // separate arches. The lateral offset and its speed start at zero.
+                float lane=slot*2.399963f+Sweep+unwind;
+                float laneRadius=throatRadius+Mathf.Min(monitor.x,monitor.y)*.81f;
+                var offset=Vector2.Lerp(new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*radius,
+                                        new Vector2(Mathf.Cos(lane),Mathf.Sin(lane))*laneRadius,spread);
+                // The distant arches stand just above the causeway. Flatten the
+                // vertical arc there so even the highest ghost stays in the picture.
+                return centre+new Vector3(offset.x,offset.y*(.90f-.25f*spread),depth);
             }
-            if(u<=.42f)
+            var rimOffset=new Vector3(Mathf.Cos(angle),.90f*Mathf.Sin(angle),0)*radius;
+            if(u<=CaptureFraction)
             {
-                // Sweep along the outside of the chair first. A visitor behind the
-                // player reaches the glass by a shoulder, never through the face.
-                Vector3 start=HangOut(slot,cueTime-openingAge+Launch(slot),seat,monitor)-seat;
-                float heading=Mathf.Atan2(start.x,start.z);
-                Vector3 entry=centre+spiral*aperture-Vector3.forward*entryDepth;
-                var to=entry-seat;
-                float t=Ease(u,0,.42f);
-                float a=heading+Mathf.DeltaAngle(heading*Mathf.Rad2Deg,Mathf.Atan2(to.x,to.z)*Mathf.Rad2Deg)*Mathf.Deg2Rad*t;
-                float radius=Mathf.Lerp(new Vector2(start.x,start.z).magnitude,new Vector2(to.x,to.z).magnitude,t);
-                var around=seat+new Vector3(Mathf.Sin(a)*radius,Mathf.Lerp(start.y,to.y,t)+.08f*Mathf.Sin(t*Mathf.PI),Mathf.Cos(a)*radius);
-                around.z=Mathf.Min(-entryDepth,around.z);
-                return Vector3.Lerp(p,around,Ease(u,0,.22f));
+                // Enter from this visitor's own side of the ring. Accelerating
+                // in angle before tightening the radius avoids a braking U-turn.
+                float f=u/CaptureFraction,t=Mathf.SmoothStep(0,1,f);
+                float a=initialAngle+ApproachSweep*f*f;
+                float r=Mathf.Lerp(initial.magnitude,intakeRadius,t);
+                var approach=centre+new Vector3(r*Mathf.Cos(a),.90f*r*Mathf.Sin(a),Mathf.Lerp(launch.z,-entryDepth,t));
+                float behind=Ease(seat.z-launch.z,-.06f,.16f);
+                float shoulder=Mathf.Cos(initialAngle+ApproachSweep*.25f)>=0?1:-1;
+                approach.x+=shoulder*.30f*behind*16*t*t*(1-t)*(1-t);
+                var idle=HangOut(slot,cueTime,seat,monitor);
+                idle.z=Mathf.Min(-.115f,idle.z);
+                return Vector3.Lerp(idle,approach,Ease(f,0,.38f));
             }
-            float tIn=(u-.42f)/(GlassFraction-.42f);
-            // Suction builds as the throat narrows. Match the velocity on the
-            // far side of the glass, then let the visitor recede into the well.
-            float pull=tIn*tIn*(.30f+.70f*tIn);
-            float funnel=Mathf.Max(0,1-pull);
-            var q=centre+spiral*(aperture*funnel*funnel);
-            q.z=-entryDepth*funnel;
+            float pull=spiralTime*spiralTime*(.30f+.70f*spiralTime);
+            var q=centre+rimOffset;
+            q.z=-entryDepth*(1-pull);
             return q;
         }
 
@@ -157,12 +158,11 @@ namespace BlackGate
             float size=slot==2?.089f:slot==3||slot==5?.065f:.079f;
             float u=Flight(slot,openingAge);
             float since=openingAge-CrossAge(slot);
-            float silhouette=1-.26f*Ease(u,.46f,GlassFraction);
-            if(since>=0) silhouette=.74f+.52f*Ease(since,0,.56f);
-            return size*Ease(cueTime,0,.47f)*silhouette*(1-Ease(since,1.85f,CourtFlight));
+            float silhouette=1-.12f*Ease(u,.46f,GlassFraction);
+            return size*Ease(cueTime,0,.47f)*silhouette*(1-Ease(since,CourtFlight-.28f,CourtFlight));
         }
 
-        public static float Facing(int slot,float cueTime,Vector3 seat,Vector2 monitor,float openingAge=-1f)
+        static float Facing(int slot,float cueTime,Vector3 seat,Vector2 monitor,float openingAge)
         {
             Vector3 at=Position(slot,cueTime,seat,monitor,openingAge);
             int partner=slot^1;
@@ -176,6 +176,59 @@ namespace BlackGate
         }
 
         public static float EyeVisibility(float distance) => Ease(distance,.25f,.45f);
+
+        public static Vector3 Tangent(int slot,float clock,Vector3 seat,Vector2 monitor,float age)
+        {
+            // Lead the bend by a few milliseconds. This short chord damps sharp
+            // changes at the shoulder and points the hood toward its next footprint.
+            const float ahead=1f/60f,behind=1f/480f;
+            return (Position(slot,clock+ahead,seat,monitor,age+ahead)-
+                    Position(slot,clock-behind,seat,monitor,age-behind)).normalized;
+        }
+
+        public static Quaternion Rotation(int slot,float clock,Vector3 seat,Vector2 monitor,float age,Vector3 position,Vector3 tangent)
+        {
+            // The crown is local +Y. Local +Z is the embroidered face.
+            float flight=Flight(slot,age);
+            float weight=Ease(flight,0,AlignedFraction);
+            Quaternion rest=Quaternion.identity;
+            if(weight<1)
+            {
+                float launch=Launch(slot);
+                float idleClock=clock-Mathf.Max(0,age-launch);
+                float yaw=Facing(slot,Mathf.Max(0,idleClock-.16f),seat,monitor,Mathf.Min(age,launch));
+                rest=Quaternion.Euler(3*Mathf.Sin(idleClock*2.2f+slot),yaw,5*Mathf.Cos(idleClock*1.6f+slot));
+                if(weight<=0)return rest;
+                // Aim the pickup at a fixed point of the approaching curve. A
+                // changing target can switch sides of the 180-degree arc mid-turn.
+                float join=launch+AlignedFraction*FlightDuration,joinClock=idleClock+join-launch;
+                position=Position(slot,joinClock,seat,monitor,join);
+                tangent=Tangent(slot,joinClock,seat,monitor,join);
+            }
+            // Use the ring as the roll reference. It remains well-defined at the
+            // top and bottom of the orbit and as the flight turns into screen depth.
+            var radius=position-PortalCentre(monitor);
+            float angle=Mathf.Atan2(radius.y/.90f,radius.x);
+            float inside=age-CrossAge(slot);
+            if(inside>0)
+            {
+                // Carry the last orbital frame through the crossing. Looking up
+                // the angle from the outgoing lane could spin the face at its centre.
+                float cross=CrossAge(slot);
+                var seam=Position(slot,clock-inside,seat,monitor,cross)-PortalCentre(monitor);
+                float entry=Mathf.Atan2(seam.y/.90f,seam.x);
+                float lane=slot*2.399963f+Sweep;
+                float toLane=Mathf.DeltaAngle(entry*Mathf.Rad2Deg,lane*Mathf.Rad2Deg)*Mathf.Deg2Rad;
+                angle=entry+toLane*Ease(inside,0,.44f)+Unwind(inside);
+            }
+            var rimTangent=new Vector3(-Mathf.Sin(angle),.90f*Mathf.Cos(angle),0).normalized;
+            var rimPose=Quaternion.LookRotation(Vector3.back,rimTangent);
+            var steer=Quaternion.FromToRotation(rimTangent,tangent);
+            var pose=steer*rimPose;
+            if(weight<1)return Quaternion.Slerp(rest,pose,weight);
+            float bank=-140*Ease(inside,-.16f,.44f);
+            return Quaternion.AngleAxis(bank,tangent)*pose;
+        }
     }
 
     // One contact cycle per visitor. Track motion relative to the moving cloak
@@ -311,35 +364,18 @@ namespace BlackGate
                 Vector3 nudged=p+taps[i].Offset;
                 if(age<0)nudged.z=Mathf.Min(-.115f,nudged.z);
                 t.localPosition=nudged;
-                // The eyes acquire the other ghost just before the body turns.
-                float facing=GhostHouseFlight.Facing(i,Mathf.Max(0,clock-.16f),w.seat,w.size,age);
                 var friend=GhostHouseFlight.Position(i^1,clock,w.seat,w.size,age)-p;
+                var previous=GhostHouseFlight.Position(i,Mathf.Max(0,clock-.07f),w.seat,w.size,age-.07f);
                 float nod=Mathf.Sin(clock*2.2f+i);
-                var rotation=Quaternion.Euler(3*nod,facing,5*Mathf.Cos(clock*1.6f+i));
-                float flight=GhostHouseFlight.Flight(i,age);
-                if(flight>0)
-                {
-                    var direction=GhostHouseFlight.Position(i,clock+.018f,w.seat,w.size,age+.018f)-p;
-                    if(direction.sqrMagnitude>1e-8f)
-                        rotation=Quaternion.Slerp(rotation,Quaternion.FromToRotation(rotation*Vector3.up,direction.normalized)*rotation,
-                            Mathf.SmoothStep(0,1,flight/.31f));
-                }
-                float inCourtTime=age-GhostHouseFlight.CrossAge(i);
-                if(inCourtTime>0)
-                {
-                    Vector3 viewer=w.eye-p;
-                    var glance=Quaternion.LookRotation(viewer,Vector3.up)*
-                        Quaternion.Euler(0,0,(i%2==0?-1:1)*(14+6*Mathf.Sin(4*inCourtTime)));
-                    float turn=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.07f,.48f,inCourtTime));
-                    rotation=Quaternion.Slerp(rotation,glance,turn);
-                }
+                var tangent=age>=0 ? GhostHouseFlight.Tangent(i,clock,w.seat,w.size,age) : Vector3.zero;
+                var rotation=GhostHouseFlight.Rotation(i,clock,w.seat,w.size,age,p,tangent);
                 t.localRotation=rotation;
+                float flight=GhostHouseFlight.Flight(i,age);
                 float funnelStretch=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.44f,.76f,flight))
                     *(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.82f,1,flight)));
-                float squeeze=taps[i].Squash-.20f*Mathf.Sin(flight*Mathf.PI)-.26f*funnelStretch;
+                float squeeze=taps[i].Squash-.035f*Mathf.Sin(flight*Mathf.PI)-.045f*funnelStretch;
                 t.localScale=new Vector3(1-.026f*nod+.56f*squeeze,1+.045f*nod-squeeze,1-.026f*nod+.56f*squeeze)*scale;
                 var localFriend=Quaternion.Inverse(rotation)*friend.normalized;
-                var previous=GhostHouseFlight.Position(i,Mathf.Max(0,clock-.07f),w.seat,w.size,age-.07f);
                 var drag=Quaternion.Inverse(rotation)*Vector3.ClampMagnitude((previous-p)*5f,.19f);
                 float blinkPhase=Mathf.Repeat(clock+i*1.43f,4.35f+.37f*i);
                 float eyeOpen=Mathf.SmoothStep(.12f,1,Mathf.InverseLerp(.025f,.118f,Mathf.Abs(blinkPhase-1.8f)));

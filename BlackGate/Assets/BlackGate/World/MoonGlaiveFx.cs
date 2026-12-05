@@ -21,6 +21,7 @@ namespace BlackGate
             if(age>RogueRun.GlaiveDuration+RogueRun.GlaiveCatchTime)return;
             float u=Mathf.Clamp01(age/RogueRun.GlaiveDuration);
             Vector3 center=flight.Position(u);
+            Chorus(center,eye-center,.032f,age*11,.95f);
             var facing=eye-center;
             if(facing.sqrMagnitude<.00001f)return;
             Basis(facing.normalized,out var x,out var y);
@@ -48,6 +49,8 @@ namespace BlackGate
             {
                 GlaiveCrossing(flight.entry,age-RogueRun.GlaiveDuration*.25f,ink);
                 GlaiveCrossing(flight.exit,age-RogueRun.GlaiveDuration*.75f,Gold);
+                LanternBloom(w,flight.entry,age-RogueRun.GlaiveDuration*.25f,1,ink);
+                LanternBloom(w,flight.exit,age-RogueRun.GlaiveDuration*.75f,2,ink);
             }
             float catchGlow=Mathf.SmoothStep(0,1,(u-.52f)/.38f);
             if(catchGlow>.001f)

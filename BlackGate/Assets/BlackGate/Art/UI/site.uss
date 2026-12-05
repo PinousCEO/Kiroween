@@ -268,3 +268,20 @@
 .rg-retry { border-width: 2px; border-color: rgb(228,187,121); border-radius: 5px; padding: 9px 25px; margin-top: 23px; background-color: rgb(75,48,54); }
 .rg-end-retry { font-size: 29px; color: rgb(255,233,181); -unity-font-definition: url("PlexSansCondensed-SemiBold.ttf"); }
 .rg-retry.hot { background-color: rgb(108,62,62); border-color: rgb(255,234,176); }
+
+.rg-breach {
+    position: absolute; bottom: 4%; right: 3%; width: 26%;
+    align-items: center; background-color: rgba(43, 14, 30, .95);
+    border-top-width: 2px; border-top-color: rgb(243, 123, 97);
+    padding-top: 5px; padding-bottom: 8px;
+}
+.rg-breach-title { font-size: 17px; letter-spacing: 4px; color: rgb(255, 166, 117); -unity-font-style: bold; }
+.rg-breach-order { font-size: 26px; color: rgb(255, 240, 213); -unity-font-style: bold; }
+.rg-breach-timer { position: absolute; bottom: 0; height: 3px; background-color: rgb(255, 157, 100); }
+.rg-spectrum { flex-direction: row; margin-bottom: 3px; }
+.rg-spectrum-ink { width: 16px; height: 4px; margin-right: 2px; }
+.rg-focused-card {
+    position: absolute; top: 5%; left: 12%; right: 12%; -unity-text-align: middle-center;
+    white-space: normal; font-size: 24px; -unity-font-style: bold; color: rgb(255, 240, 212);
+    background-color: rgba(34, 22, 44, .96); padding: 6px 12px;
+}

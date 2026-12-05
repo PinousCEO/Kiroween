@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiroween · 타이틀 화면 시안</title>
+<style>
+:root{color-scheme:dark;--bg:#191a19;--surface:#222321;--line:#4a4b47;--ink:#faf9f5;--sub:#c4c4bb;--focus:#f4d193;font-family:Geist,system-ui,"Malgun Gothic",sans-serif;background:var(--bg);color:var(--ink)}
+*{box-sizing:border-box}body{margin:0}main{max-width:1640px;margin:auto;padding:clamp(24px,4vw,65px) clamp(16px,3.5vw,54px) 120px}
+header{display:flex;gap:10px 36px;align-items:end;justify-content:space-between;flex-wrap:wrap;margin-bottom:30px}h1,h2,p,ol,figure,fieldset{margin:0}h1{font-size:clamp(30px,4vw,60px);font-weight:600;line-height:1.1;letter-spacing:-.065em}header p{font-size:15px;color:var(--sub)}
+ol{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,335px),1fr));gap:16px 22px}li{min-width:0}
+.tile{display:block;background:var(--surface);outline-offset:4px}.tile img{width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;display:block}
+.tile:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.line{display:flex;align-items:center;justify-content:space-between;min-height:46px;border-bottom:1px solid var(--line);font-size:14px}
+.line>span{font:500 17px/1.2 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+label{cursor:pointer;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 7px;color:var(--sub)}label input{accent-color:#d8b97d;width:16px;height:16px;cursor:pointer}
+li:has(:checked) .tile{outline:2px solid var(--focus)}label:has(input:disabled){opacity:.52}
+button,#detail a{color:var(--ink);font:inherit;background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:7px 14px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+button{cursor:pointer}button:hover,#detail a:hover{border-color:var(--sub)}button:disabled{opacity:.52;cursor:default}
+#tray{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 12px 8px 18px;color:var(--ink);background:#272824;border:1px solid #76776d;border-radius:6px;box-shadow:0 5px 25px #0008;max-width:calc(100vw - 24px)}
+#tray p{white-space:nowrap}#tray button{white-space:nowrap}#compare{background:#e6d8b9;color:#25221e;border-color:#e6d8b9}
+[hidden]{display:none!important}#detail{color:var(--ink);background:#181918;border:1px solid var(--line);border-radius:5px;max-width:none;width:min(96vw,1712px);max-height:95vh;max-height:95dvh;padding:clamp(12px,2vw,24px)}
+#detail::backdrop{background:#050605d8}#detail h2{font-size:20px;font-weight:550}#detail .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}#close{margin-left:auto}
+#frames{display:grid;gap:20px;grid-template-columns:repeat(var(--count,1),minmax(0,1fr))}#frames figure{min-width:0}#frames img{width:100%;height:auto;max-height:65vh;max-height:65dvh;object-fit:contain;display:block;background:#151615}
+figcaption{display:flex;justify-content:space-between;align-items:center;margin-top:6px;color:var(--sub)}#paging{display:flex;justify-content:center;gap:10px;margin-top:8px}
+@media(max-width:670px){header{align-items:start;flex-direction:column}main{padding-bottom:100px}#frames[data-count="2"]{grid-template-columns:1fr;gap:8px}#frames[data-count="2"] img{max-height:29vh;max-height:29dvh}#detail{width:95vw}#tray{font-size:14px;gap:8px}#tray button{padding:6px 10px}}
+</style>
+</head>
+<body>
+<main><header><h1>타이틀 화면 시안</h1><p>이미지를 눌러 확대하거나, 두 장에 체크해 비교하세요.</p></header>
+<ol aria-label="시안 20장">
+    <li><a class="tile" href="01.png" data-view="1" aria-label="시안 01 확대"><img src="01.png" loading="eager" decoding="async" width="800" height="450" alt="01번 · 등불 사이의 첫걸음"></a><div class="line"><span>01　등불 사이의 첫걸음</span><label><input type="checkbox" value="1" aria-label="시안 01 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="02.png" data-view="2" aria-label="시안 02 확대"><img src="02.png" loading="eager" decoding="async" width="800" height="450" alt="02번 · 왕관의 그림자"></a><div class="line"><span>02　왕관의 그림자</span><label><input type="checkbox" value="2" aria-label="시안 02 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="03.png" data-view="3" aria-label="시안 03 확대"><img src="03.png" loading="eager" decoding="async" width="800" height="450" alt="03번 · 떠오른 세 장의 주문"></a><div class="line"><span>03　떠오른 세 장의 주문</span><label><input type="checkbox" value="3" aria-label="시안 03 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="04.png" data-view="4" aria-label="시안 04 확대"><img src="04.png" loading="lazy" decoding="async" width="800" height="450" alt="04번 · 아치 너머의 눈맞춤"></a><div class="line"><span>04　아치 너머의 눈맞춤</span><label><input type="checkbox" value="4" aria-label="시안 04 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="05.png" data-view="5" aria-label="시안 05 확대"><img src="05.png" loading="lazy" decoding="async" width="800" height="450" alt="05번 · 문지기의 초롱"></a><div class="line"><span>05　문지기의 초롱</span><label><input type="checkbox" value="5" aria-label="시안 05 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="06.png" data-view="6" aria-label="시안 06 확대"><img src="06.png" loading="lazy" decoding="async" width="800" height="450" alt="06번 · 바닥에 새겨진 제목"></a><div class="line"><span>06　바닥에 새겨진 제목</span><label><input type="checkbox" value="6" aria-label="시안 06 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="07.png" data-view="7" aria-label="시안 07 확대"><img src="07.png" loading="lazy" decoding="async" width="800" height="450" alt="07번 · 금이 간 경계"></a><div class="line"><span>07　금이 간 경계</span><label><input type="checkbox" value="7" aria-label="시안 07 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="08.png" data-view="8" aria-label="시안 08 확대"><img src="08.png" loading="lazy" decoding="async" width="800" height="450" alt="08번 · 등불 아래의 주문서"></a><div class="line"><span>08　등불 아래의 주문서</span><label><input type="checkbox" value="8" aria-label="시안 08 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="09.png" data-view="9" aria-label="시안 09 확대"><img src="09.png" loading="lazy" decoding="async" width="800" height="450" alt="09번 · 유령의 행렬"></a><div class="line"><span>09　유령의 행렬</span><label><input type="checkbox" value="9" aria-label="시안 09 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="10.png" data-view="10" aria-label="시안 10 확대"><img src="10.png" loading="lazy" decoding="async" width="800" height="450" alt="10번 · 왕좌 없는 왕"></a><div class="line"><span>10　왕좌 없는 왕</span><label><input type="checkbox" value="10" aria-label="시안 10 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="11.png" data-view="11" aria-label="시안 11 확대"><img src="11.png" loading="lazy" decoding="async" width="800" height="450" alt="11번 · 탁자 위의 전장"></a><div class="line"><span>11　탁자 위의 전장</span><label><input type="checkbox" value="11" aria-label="시안 11 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="12.png" data-view="12" aria-label="시안 12 확대"><img src="12.png" loading="lazy" decoding="async" width="800" height="450" alt="12번 · 손안의 불씨"></a><div class="line"><span>12　손안의 불씨</span><label><input type="checkbox" value="12" aria-label="시안 12 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="13.png" data-view="13" aria-label="시안 13 확대"><img src="13.png" loading="lazy" decoding="async" width="800" height="450" alt="13번 · 호박등 보초"></a><div class="line"><span>13　호박등 보초</span><label><input type="checkbox" value="13" aria-label="시안 13 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="14.png" data-view="14" aria-label="시안 14 확대"><img src="14.png" loading="lazy" decoding="async" width="800" height="450" alt="14번 · 안뜰의 문장"></a><div class="line"><span>14　안뜰의 문장</span><label><input type="checkbox" value="14" aria-label="시안 14 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="15.png" data-view="15" aria-label="시안 15 확대"><img src="15.png" loading="lazy" decoding="async" width="800" height="450" alt="15번 · 물웅덩이에 비친 왕"></a><div class="line"><span>15　물웅덩이에 비친 왕</span><label><input type="checkbox" value="15" aria-label="시안 15 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="16.png" data-view="16" aria-label="시안 16 확대"><img src="16.png" loading="lazy" decoding="async" width="800" height="450" alt="16번 · 등불 끄는 유령"></a><div class="line"><span>16　등불 끄는 유령</span><label><input type="checkbox" value="16" aria-label="시안 16 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="17.png" data-view="17" aria-label="시안 17 확대"><img src="17.png" loading="lazy" decoding="async" width="800" height="450" alt="17번 · 빈 액자 너머"></a><div class="line"><span>17　빈 액자 너머</span><label><input type="checkbox" value="17" aria-label="시안 17 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="18.png" data-view="18" aria-label="시안 18 확대"><img src="18.png" loading="lazy" decoding="async" width="800" height="450" alt="18번 · 마법사의 소매와 카드"></a><div class="line"><span>18　마법사의 소매와 카드</span><label><input type="checkbox" value="18" aria-label="시안 18 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="19.png" data-view="19" aria-label="시안 19 확대"><img src="19.png" loading="lazy" decoding="async" width="800" height="450" alt="19번 · 회랑 기둥의 포스터"></a><div class="line"><span>19　회랑 기둥의 포스터</span><label><input type="checkbox" value="19" aria-label="시안 19 비교에 담기">비교</label></div></li>
+    <li><a class="tile" href="20.png" data-view="20" aria-label="시안 20 확대"><img src="20.png" loading="lazy" decoding="async" width="800" height="450" alt="20번 · 유령이 남긴 길"></a><div class="line"><span>20　유령이 남긴 길</span><label><input type="checkbox" value="20" aria-label="시안 20 비교에 담기">비교</label></div></li>
+</ol></main>
+<aside id="tray" aria-label="선택한 시안" hidden><p id="selection" role="status"></p><button id="clear" type="button">비우기</button><button id="compare" type="button" disabled>나란히 보기</button></aside>
+<dialog id="detail" aria-labelledby="title"><div class="bar"><h2 id="title" aria-live="polite"></h2><button type="button" id="close" autofocus>닫기</button></div><div id="frames"></div><div id="paging"><button id="prev" type="button">← 이전</button><button id="next" type="button">다음 →</button></div></dialog>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const boxes=Array.from(document.querySelectorAll('input[type=checkbox]'));
+const dialog=byId('detail'),frames=byId('frames'),count=boxes.length;
+let shown=[];
+const number=id=>String(id).padStart(2,'0');
+function selected(){return boxes.filter(box=>box.checked).map(box=>Number(box.value));}
+function refresh(){
+  const ids=selected();byId('tray').hidden=ids.length===0;
+  byId('selection').textContent=ids.map(id=>number(id)+'번').join(' · ')+' 선택';
+  byId('compare').disabled=ids.length!==2;
+  for(const box of boxes)box.disabled=!box.checked&&ids.length===2;
+}
+function show(ids){
+  shown=ids;frames.replaceChildren();frames.dataset.count=String(ids.length);frames.style.setProperty('--count',ids.length);
+  byId('title').textContent=ids.length===1?'시안 '+number(ids[0]):number(ids[0])+'번 · '+number(ids[1])+'번 비교';
+  byId('paging').hidden=ids.length!==1;
+  for(const id of ids){
+    const figure=document.createElement('figure'),img=document.createElement('img'),caption=document.createElement('figcaption'),label=document.createElement('span'),link=document.createElement('a');
+    const name=number(id),url=name+'.png';
+    img.alt='타이틀 화면 시안 '+name;img.src=url;label.textContent=name+'번';
+    link.href=url;link.textContent='원본 보기';link.setAttribute('aria-label',name+'번 원본 보기');link.target='_blank';link.rel='noopener';
+    caption.append(label,link);figure.append(img,caption);frames.append(figure);
+  }
+  if(!dialog.open)dialog.showModal();
+}
+for(const box of boxes)box.addEventListener('change',refresh);
+for(const link of document.querySelectorAll('[data-view]'))link.addEventListener('click',event=>{
+  if(event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||typeof dialog.showModal!=='function')return;
+  event.preventDefault();show([Number(link.dataset.view)]);
+});
+byId('compare').onclick=()=>{const ids=selected();if(ids.length===2)show(ids);};
+byId('clear').onclick=()=>{const first=boxes.find(box=>box.checked);for(const box of boxes)box.checked=false;refresh();if(first)first.focus();};
+byId('close').onclick=()=>dialog.close();
+function step(by){if(shown.length===1)show([1+(shown[0]-1+by+count)%count]);}
+byId('prev').onclick=()=>step(-1);byId('next').onclick=()=>step(1);
+dialog.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1);}});
+dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();});
+refresh();
+</script></body></html>

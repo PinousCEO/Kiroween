@@ -61,7 +61,9 @@ namespace BlackGate
                     if (!laminated && boss.phase == HuntPhase.Won)
                         level *= 1 - Mathf.SmoothStep(0, 1, (w.cueTime - boss.phaseAt) / .82f);
                 }
-                material.SetVector(ImpactA, Vector4.zero);
+                float hurtAge=boss==null?100f:w.cueTime-boss.hurtAt;
+                float hurt=w.rogue!=null && hurtAge>=0?Mathf.Pow(Mathf.Clamp01(1-hurtAge/.48f),1.6f):0;
+                material.SetVector(ImpactA, new Vector4(0,0,0,hurt*flash));
                 var site=broken?boss.glassPoint:Vector2.zero;
                 material.SetVector(ImpactB, new Vector4(site.x,site.y,level,age));
                 float pulse = broken && !laminated ? Mathf.Exp(-age * 18) * flash * .48f : 0;

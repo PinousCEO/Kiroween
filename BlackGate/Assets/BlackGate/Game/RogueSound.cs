@@ -1,365 +1,185 @@
-using System.Collections.Generic;
+using System;
 using UnityEngine;
 
 namespace BlackGate
 {
-    /// <summary>
-    /// Drives all one-shot sound effects for the rogue-lite mode.
-    /// Call Tick() once per frame, passing the previous and current GateWire snapshots.
-    /// </summary>
+    // The host mutates its run in place. Track event identities and timestamps, never a reference to last frame's run.
     public sealed class RogueSound
     {
         readonly Sound sound;
-        readonly Transform frame;
+        int seed, dodges, held, crossedVisitors;
+        bool initialized, lowMana, synchronizing;
+        RoguePhase phase;
+        HuntPhase bossPhase;
+        float swingStamp=-100, thunderStamp=-100;
+        float lastTime, nextOrbit, dry, glass, hurt, counter, mine, burst, block, drain, recall, launchedBlade, caughtBlade;
+        int[] shots={}, seams={}, impacts={}, enemyIds={};
+        RogueEnemyState[] enemyStates={};
+        float[] enemyHits={}, bombThrows={}, bombBursts={};
 
-        // ── per-cast duplicate guard ──────────────────────────────────────────
-        readonly HashSet<int> playedCasts = new HashSet<int>();
+        public RogueSound(Sound sound) { this.sound=sound; }
 
-        // ── last-frame state mirrors ──────────────────────────────────────────
-        int   lastCastId;
-        int   lastKills;
-        int   lastWave;
-        RoguePhase lastPhase;
-        HuntPhase  lastBossPhase;
-        float lastMineSetAt   = -200f;
-        float lastMineBurstAt = -200f;
-        float lastAegisBlockAt = -200f;
-        float lastRecallAt    = -200f;
-        float lastHurtAt      = -200f;
-        int   lastBossHp;
-        bool  lastOver;
-
-        // ── Soul Bomb orbit loop throttle ─────────────────────────────────────
-        float nextOrbitPlay = 0f;
-
-        public RogueSound(Sound sound, Transform frame)
+        static bool Due(float stamp,float now,ref float seen)
         {
-            this.sound = sound;
-            this.frame = frame;
+            if(stamp<0 || stamp==seen || stamp>now)return false;
+            seen=stamp;
+            return now-stamp<.45f;
         }
 
-        /// <summary>
-        /// Process one frame of rogue sound events.
-        /// </summary>
-        /// <param name="prev">GateWire from the previous frame (may be null on the very first frame).</param>
-        /// <param name="w">GateWire for the current frame.</param>
-        /// <param name="run">Current RogueRun; may be null if the rogue cue is not active.</param>
-        /// <param name="dt">Frame delta time in seconds.</param>
-        public void Tick(GateWire prev, GateWire w, RogueRun run, float dt)
+        public void Tick(GateWire w, bool rebase = false)
         {
-            if (run == null || sound == null || w == null) return;
-
-            float now = w.cueTime;
-
-            // ── Title beat (external caller expected, but guard here) ──────────
-            if (run.phase == RoguePhase.Title && lastPhase != RoguePhase.Title)
+            var run=w?.rogue;
+            if(run==null || w.paused || !w.Is(Cue.RogueRun))return;
+            float now=w.cueTime;
+            synchronizing = rebase;
+            bool restart=rebase || !initialized || seed!=run.seed || (run.phase==RoguePhase.Title && phase!=RoguePhase.Title);
+            if(restart)
             {
-                sound.Play(Sound.Clip.TitleBeat, Vector3.zero, false, 0.6f);
+                if(initialized && run.phase==RoguePhase.Title) Play(Sound.Clip.NewRun,Vector3.zero,.65f);
+                initialized=true; seed=run.seed; phase=(RoguePhase)(-1); bossPhase=HuntPhase.Hunt;
+                dry=glass=hurt=counter=mine=burst=block=drain=recall=launchedBlade=caughtBlade=-100;
+                swingStamp=thunderStamp=-100; held=-1; dodges=run.swipesDodged; nextOrbit=now+.5f; lowMana=false;
+                shots=new int[run.casts.Length]; seams=new int[shots.Length]; impacts=new int[shots.Length];
+                enemyIds=new int[run.enemies.Length]; enemyStates=new RogueEnemyState[enemyIds.Length];
+                enemyHits=new float[enemyIds.Length];
+                bombThrows=new float[RogueRun.SoulBombCount]; bombBursts=new float[bombThrows.Length];
             }
-
-            // ── Phase transitions ─────────────────────────────────────────────
-            if (run.phase != lastPhase)
+            else if(now+.5f<lastTime){lastTime=Mathf.Min(lastTime,now);return;}
+            lastTime=now;
+            if(run.phase!=phase)
             {
-                // Clear the cast guard on phase change so IDs from the new phase are fresh
-                if (run.phase == RoguePhase.Wave || run.phase == RoguePhase.Boss || run.phase == RoguePhase.Draft)
-                    playedCasts.Clear();
-
-                switch (run.phase)
+                switch(run.phase)
                 {
+                    case RoguePhase.Title: Play(Sound.Clip.TitleBeat,Vector3.zero,.55f); break;
+                    case RoguePhase.Opening: crossedVisitors=0; Play(Sound.Clip.RecallCharge,Vector3.zero,.78f); break;
                     case RoguePhase.Draft:
-                        if (lastPhase == RoguePhase.Wave || lastPhase == RoguePhase.Boss)
-                            sound.Play(Sound.Clip.WaveEnd, Vector3.zero, false, 0.9f);
-                        else if (lastPhase == RoguePhase.Title || lastPhase == RoguePhase.Opening)
-                            sound.Play(Sound.Clip.CardReveal, Vector3.zero, false, 0.8f);
-                        break;
+                        if(phase==RoguePhase.Wave)Play(Sound.Clip.WaveEnd,Vector3.zero,.72f);
+                        Play(Sound.Clip.CardReveal,Vector3.zero,.75f);break;
                     case RoguePhase.Wave:
-                        sound.Play(Sound.Clip.WaveStart, Vector3.zero, false, 0.85f);
-                        break;
-                    case RoguePhase.Boss:
-                        sound.Play(Sound.Clip.BossAppear, Vector3.zero, false, 1f);
-                        break;
-                    case RoguePhase.Won:
-                        sound.Play(Sound.Clip.Victory, Vector3.zero, false, 1f);
-                        break;
-                    case RoguePhase.Lost:
-                        sound.Play(Sound.Clip.Defeat, Vector3.zero, false, 1f);
-                        break;
+                        if(phase==RoguePhase.Draft)Play(Sound.Clip.CardSelect,w.palm,.8f);
+                        Play(Sound.Clip.WaveStart,Vector3.forward*.25f,.70f);break;
+                    case RoguePhase.Boss: Play(Sound.Clip.BossAppear,Vector3.forward*.5f,.94f);break;
+                    case RoguePhase.Won: Play(Sound.Clip.Victory,Vector3.zero,.93f);break;
+                    case RoguePhase.Lost: Play(Sound.Clip.Defeat,Vector3.zero,.89f);break;
+                }
+                phase=run.phase;
+            }
+            if(run.phase==RoguePhase.Opening && run.openingReady)
+            {
+                float age=now-run.phaseAt;
+                while(crossedVisitors<GhostHouseFlight.Count && age>=GhostHouseFlight.CrossAge(crossedVisitors))
+                {
+                    int visitor=crossedVisitors++;
+                    float cross=GhostHouseFlight.CrossAge(visitor);
+                    if(age-cross>.12f)continue;
+                    var seam=GhostHouseFlight.Position(visitor,now-age+cross,w.seat,w.size,cross);
+                    Play(visitor==GhostHouseFlight.Count-1?Sound.Clip.RecallPull:Sound.Clip.CastSeam,seam,visitor==GhostHouseFlight.Count-1?.61f:.22f);
                 }
             }
-
-            // ── Card selection (Draft → Wave) ─────────────────────────────────
-            if (lastPhase == RoguePhase.Draft && run.phase == RoguePhase.Wave)
+            for(int i=0;i<run.casts.Length;i++)
             {
-                sound.Play(Sound.Clip.CardSelect, Vector3.zero, false, 0.75f);
-            }
-
-            // ── New run / retry ───────────────────────────────────────────────
-            if (lastOver && !run.Over && run.phase == RoguePhase.Title)
-            {
-                sound.Play(Sound.Clip.NewRun, Vector3.zero, false, 0.7f);
-            }
-
-            // ── Spells / casts ────────────────────────────────────────────────
-            foreach (var cast in run.casts)
-            {
-                if (cast == null || cast.id == 0) continue;
-                if (!IsNewCast(cast))             continue;
-                if (playedCasts.Contains(cast.id)) continue;
-                playedCasts.Add(cast.id);
-
-                bool fromRoom = cast.from.z >= 0;
-                bool toRoom   = cast.to.z   >= 0;
-
-                // Launch sound at cast origin
-                var launchClip = LaunchClipFor(cast.spell);
-                sound.Play(launchClip, cast.from, fromRoom, 0.85f);
-
-                // Seam crossing sound (if the shot crosses the glass boundary)
-                if (cast.hasSeam)
+                var c=run.casts[i];
+                if(c==null || c.id<=0 || c.spell==SpellKind.Echo)continue;
+                float age=now-c.at;
+                if(age<0)continue;
+                if(shots[i]!=c.id)
                 {
-                    sound.Play(Sound.Clip.CastImpact, cast.seam, false, 0.5f);
+                    shots[i]=c.id;
+                    if(age<.30f)Play(LaunchClipFor(c.spell),c.from,.82f);
                 }
-
-                // Impact sound at destination (only for hits)
-                if (cast.hit)
+                float span=c.to.z-c.from.z;
+                if(seams[i]!=c.id && c.from.z*c.to.z<0 && Mathf.Abs(span)>.0001f)
                 {
-                    var impactClip = ImpactClipFor(cast.spell);
-                    sound.Play(impactClip, cast.to, toRoom, 0.8f);
-                }
-            }
-
-            // ── Mine events ───────────────────────────────────────────────────
-            if (run.mineSetAt > lastMineSetAt + 0.01f)
-            {
-                sound.Play(Sound.Clip.CastMine, run.minePoint, false, 0.8f);
-                // Arm pulse a bit after placement
-                sound.Play(Sound.Clip.MineArmed, run.minePoint, false, 0.5f);
-            }
-            if (run.mineBurstAt > lastMineBurstAt + 0.01f)
-            {
-                sound.Play(Sound.Clip.MineDetonate, run.minePoint, false, 1f);
-            }
-
-            // ── Aegis block / reflect ─────────────────────────────────────────
-            if (run.aegisBlockAt > lastAegisBlockAt + 0.01f)
-            {
-                sound.Play(Sound.Clip.AegisBlock, Vector3.zero, false, 0.9f);
-                // Reflection shot happens shortly after block
-                sound.Play(Sound.Clip.AegisReflect, Vector3.zero, false, 0.75f);
-            }
-
-            // ── Recall ────────────────────────────────────────────────────────
-            if (run.recallAt > lastRecallAt + 0.01f)
-            {
-                sound.Play(Sound.Clip.RecallCharge, Vector3.zero, false, 0.8f);
-                // Pull sound for each escaped enemy being recalled
-                foreach (var e in run.enemies)
-                {
-                    if (e == null) continue;
-                    if (e.state == RogueEnemyState.Returning)
+                    float u=-c.from.z/span, crossing=c.travel*u;
+                    if(age>=crossing)
                     {
-                        // Returning enemies were on the room side, play from there
-                        sound.Play(Sound.Clip.RecallPull, e.Position(now), true, 0.65f);
+                        seams[i]=c.id;
+                        if(age-crossing<.18f)Play(Sound.Clip.CastSeam,Vector3.Lerp(c.from,c.to,u),.46f);
                     }
                 }
+                if(c.hit && impacts[i]!=c.id && age>=c.travel)
+                {
+                    impacts[i]=c.id;
+                    if(age-c.travel<.23f)Play(c.spell==SpellKind.Nova?Sound.Clip.BombBurst:Sound.Clip.CastImpact,c.to,.76f);
+                }
             }
-
-            // ── Mana dry / restore ────────────────────────────────────────────
-            if (prev != null)
+            if(Due(run.mineSetAt,now,ref mine))Play(Sound.Clip.MineArmed,run.minePoint,.58f);
+            if(Due(run.mineBurstAt,now,ref burst))Play(Sound.Clip.MineDetonate,run.minePoint,.93f);
+            if(Due(run.aegisBlockAt,now,ref block))
             {
-                var prevRun = prev.rogue;
-                if (prevRun != null && !ReferenceEquals(prevRun, run))
-                {
-                    if (run.dryAt > prevRun.dryAt + 0.01f)
-                        sound.Play(Sound.Clip.ManaDry, Vector3.zero, false, 0.6f);
-
-                    // Mana crossing upward threshold (restore) — rough heuristic: mana jumped
-                    bool wasLow  = prevRun.mana < prevRun.maxMana * 0.25f;
-                    bool nowFull = run.mana >= run.maxMana * 0.5f;
-                    if (wasLow && nowFull)
-                        sound.Play(Sound.Clip.ManaRestore, Vector3.zero, false, 0.55f);
-                }
+                Play(Sound.Clip.AegisBlock,w.palm,.85f);
+                Play(Sound.Clip.AegisReflect,run.seamWard.seam,.63f);
             }
-
-            // ── Enemy sounds ──────────────────────────────────────────────────
-            if (prev != null)
+            if(Due(run.leechAt,now,ref drain))Play(Sound.Clip.ManaRestore,w.palm,.54f);
+            if(Due(run.dryAt,now,ref dry))Play(Sound.Clip.ManaDry,w.palm,.58f);
+            if(lowMana && run.mana>=run.maxMana*.5f){Play(Sound.Clip.ManaRestore,w.palm,.48f);lowMana=false;}
+            if(run.mana<run.maxMana*.25f)lowMana=true;
+            if(Due(run.recallAt,now,ref recall))Play(Sound.Clip.RecallPull,Vector3.zero,.8f);
+            if(run.glaive!=null)
             {
-                var prevRun = prev.rogue;
-                for (int i = 0; i < run.enemies.Length; i++)
-                {
-                    var e = run.enemies[i];
-                    if (e == null) continue;
-
-                    bool inRoom = e.state == RogueEnemyState.Escaped;
-                    var pos = e.Position(now);
-
-                    // Enemy appeared (spawned — moved from Empty to Inside)
-                    if (prevRun != null && !ReferenceEquals(prevRun, run) && i < prevRun.enemies.Length)
-                    {
-                        var pe = prevRun.enemies[i];
-                        if (pe != null && pe.state == RogueEnemyState.Empty && e.state == RogueEnemyState.Inside)
-                        {
-                            var appearClip = EnemyAppearClipFor(e.kind);
-                            sound.Play(appearClip, pos, false, 0.6f);
-                        }
-
-                        // Enemy hit (hp dropped)
-                        if (pe != null && e.state != RogueEnemyState.Empty && e.state != RogueEnemyState.Dead
-                            && pe.hp > e.hp && e.hp > 0)
-                        {
-                            sound.Play(Sound.Clip.EnemyHit, pos, inRoom, 0.75f);
-                        }
-
-                        // Enemy died
-                        if (pe != null && pe.state != RogueEnemyState.Dead && e.state == RogueEnemyState.Dead)
-                        {
-                            sound.Play(Sound.Clip.EnemyDie, pos, inRoom, 0.8f);
-                        }
-
-                        // Pumpkin bounced (Escaped state transition that isn't its first escape)
-                        if (pe != null && e.kind == RogueKind.Pumpkin
-                            && pe.state == RogueEnemyState.Inside && e.state == RogueEnemyState.Escaped)
-                        {
-                            sound.Play(Sound.Clip.PumpkinBounce, pos, true, 0.7f);
-                        }
-
-                        // Wraith approaching
-                        if (pe != null && e.kind == RogueKind.Wraith
-                            && pe.state == RogueEnemyState.Inside && e.state == RogueEnemyState.Escaped)
-                        {
-                            sound.Play(Sound.Clip.WraithScythe, pos, true, 0.65f);
-                        }
-                    }
-                }
+                if(Due(run.glaive.thrownAt,now,ref launchedBlade))Play(Sound.Clip.CastGlaive,run.glaive.start,.83f);
+                if(Due(run.glaive.caughtAt,now,ref caughtBlade))Play(Sound.Clip.GlaiveReturn,run.glaive.dock,.76f);
             }
-
-            // ── Soul Bomb orbit loop (throttled one-shot approximation) ───────
-            if (run.SoulBombsActive)
+            for(int i=0;i<run.enemies.Length;i++)
             {
-                bool anyOrbiting = false;
-                for (int i = 0; i < RogueRun.SoulBombCount; i++)
+                var e=run.enemies[i];
+                if(e==null || e.state==RogueEnemyState.Empty)continue;
+                var pos=e.Position(now);
+                if(enemyIds[i]!=e.seed)
                 {
-                    if (run.soulBombs != null && i < run.soulBombs.Length
-                        && run.soulBombs[i] != null
-                        && run.soulBombs[i].phase == SoulBombPhase.Orbit)
-                    {
-                        anyOrbiting = true;
-                        break;
-                    }
+                    enemyIds[i]=e.seed; enemyHits[i]=-100; enemyStates[i]=RogueEnemyState.Empty;
+                    if(e.state==RogueEnemyState.Inside && now-e.at<.4f)
+                        Play(e.kind==RogueKind.Ghost?Sound.Clip.GhostWail:e.kind==RogueKind.Pumpkin?Sound.Clip.PumpkinBounce:Sound.Clip.WraithScythe,pos,.53f);
                 }
-                if (anyOrbiting && now >= nextOrbitPlay)
-                {
-                    sound.Play(Sound.Clip.BombOrbit, Vector3.zero, false, 0.35f);
-                    nextOrbitPlay = now + 0.5f;
-                }
+                if(e.state==RogueEnemyState.Dead && enemyStates[i]!=e.state && now-e.at<.4f)
+                    Play(Sound.Clip.EnemyDie,pos,.76f);
+                else if(Due(e.hitAt,now,ref enemyHits[i]) && e.Active)Play(Sound.Clip.EnemyHit,pos,.66f);
+                enemyStates[i]=e.state;
             }
-
-            // ── Soul Bomb grab / throw / burst ────────────────────────────────
-            if (prev != null)
+            if(run.soulBombs!=null)
             {
-                var prevRun = prev.rogue;
-                if (prevRun != null && run.soulBombs != null && prevRun.soulBombs != null)
+                if(run.HoldingSoulBomb && held!=run.heldBombSlot)Play(Sound.Clip.BombGrab,run.bombPalm,.75f);
+                held=run.heldBombSlot;
+                bool orbiting=false;
+                for(int i=0;i<Math.Min(run.soulBombs.Length,bombThrows.Length);i++)
                 {
-                    for (int i = 0; i < RogueRun.SoulBombCount; i++)
-                    {
-                        if (i >= run.soulBombs.Length || i >= prevRun.soulBombs.Length) break;
-                        var bomb = run.soulBombs[i];
-                        var pbomb = prevRun.soulBombs[i];
-                        if (bomb == null || pbomb == null) continue;
-
-                        if (pbomb.phase == SoulBombPhase.Orbit && bomb.phase == SoulBombPhase.Held)
-                            sound.Play(Sound.Clip.BombGrab, Vector3.zero, false, 0.75f);
-                        else if (pbomb.phase == SoulBombPhase.Held && bomb.phase == SoulBombPhase.Flying)
-                            sound.Play(Sound.Clip.BombThrow, Vector3.zero, false, 0.75f);
-                        else if (pbomb.phase == SoulBombPhase.Flying && bomb.phase == SoulBombPhase.Recharging)
-                            sound.Play(Sound.Clip.BombBurst, run.SoulBombPosition(i, now, w.eye), false, 1f);
-                    }
+                    var bomb=run.soulBombs[i];
+                    if(bomb==null)continue;
+                    if(bomb.phase==SoulBombPhase.Flying && Due(bomb.at,now,ref bombThrows[i]))Play(Sound.Clip.BombThrow,bomb.start,.83f);
+                    if(Due(bomb.impactAt,now,ref bombBursts[i]))Play(Sound.Clip.BombBurst,bomb.end,.96f);
+                    orbiting|=bomb.phase==SoulBombPhase.Orbit;
                 }
+                if(run.SoulBombsActive && orbiting && now>=nextOrbit){Play(Sound.Clip.BombOrbit,w.palm,.25f);nextOrbit=now+1.25f;}
             }
-
-            // ── Boss phase sounds ─────────────────────────────────────────────
-            var boss = run.boss;
-            if (boss != null)
+            var king=run.boss;
+            if(king==null)return;
+            if(run.phase==RoguePhase.Boss && king.phase!=bossPhase)
             {
-                Vector3 bossPos = boss.BossPosition(w.size, now);
+                if(king.phase==HuntPhase.Windup)Play(Sound.Clip.BossWindup,king.BossPosition(w.size,now),.89f);
 
-                if (boss.phase != lastBossPhase)
-                {
-                    switch (boss.phase)
-                    {
-                        case HuntPhase.Windup:
-                            sound.Play(Sound.Clip.BossWindup, bossPos, false, 0.9f);
-                            break;
-                        case HuntPhase.Charge:
-                            sound.Play(Sound.Clip.BossSwipe, bossPos, false, 0.95f);
-                            break;
-                    }
-                }
-
-                // Glass break: detected when glassAt is first set during the Charge phase
-                if (prev != null)
-                {
-                    var prevBoss = prev.hunt;
-                    if (prevBoss != null && boss.glassAt >= 0
-                        && (prevBoss.glassAt < 0 || boss.glassAt > prevBoss.glassAt + 0.01f))
-                    {
-                        sound.Play(Sound.Clip.BossGlassBreak, bossPos, false, 1f);
-                    }
-                }
-
-                // Boss hurt
-                if (boss.hurtAt > lastHurtAt + 0.01f)
-                {
-                    sound.Play(Sound.Clip.BossHit, bossPos, false, 0.9f);
-                }
-
-                // Player dodge (swipesDodged increased)
-                if (prev != null && prev.rogue != null && run.swipesDodged > prev.rogue.swipesDodged)
-                {
-                    sound.Play(Sound.Clip.BossDodge, Vector3.zero, false, 0.7f);
-                }
-
-                lastBossPhase = boss.phase;
-                lastHurtAt    = boss.hurtAt;
-                lastBossHp    = boss.bossHp;
             }
-
-            // ── Glaive return ─────────────────────────────────────────────────
-            if (prev != null)
+            if(king.phase==HuntPhase.Charge)
             {
-                var prevRun = prev.rogue;
-                if (prevRun != null)
+                if(!king.CastingStorm && Due(king.phaseAt+HuntRound.SwipeDraw,now,ref swingStamp))
+                    Play(Sound.Clip.BossSwipe,king.SwipeGuard(w.size),.95f);
+                if(king.CastingStorm)
                 {
-                    // Glaive return: mana jumped upward in a small window without a full restore
-                    bool glaiveReturn = run.spell == SpellKind.Glaive
-                        && run.mana > prevRun.mana + 1.5f && run.mana < prevRun.mana + 15f;
-                    if (glaiveReturn)
-                        sound.Play(Sound.Clip.GlaiveReturn, Vector3.zero, false, 0.65f);
+                    int bolt=Mathf.Min(HuntRound.ThunderCount-1,Mathf.FloorToInt((now-king.phaseAt-HuntRound.SwipeContact)/HuntRound.ThunderStep));
+                    if(bolt>=0 && Due(king.phaseAt+HuntRound.StrikeTime(bolt),now,ref thunderStamp))
+                        Play(Sound.Clip.CrownThunder,king.ThunderMark(w.size,bolt),bolt==4?1f:.82f);
                 }
             }
-
-            // ── State save ───────────────────────────────────────────────────
-            lastCastId       = run.casts != null ? LatestCastId(run) : lastCastId;
-            lastKills        = run.kills;
-            lastWave         = run.wave;
-            lastPhase        = run.phase;
-            lastMineSetAt    = run.mineSetAt;
-            lastMineBurstAt  = run.mineBurstAt;
-            lastAegisBlockAt = run.aegisBlockAt;
-            lastRecallAt     = run.recallAt;
-            lastOver         = run.Over;
+            bossPhase=king.phase;
+            if(Due(king.glassAt,now,ref glass))Play(Sound.Clip.BossGlassBreak,(Vector3)king.glassPoint,1);
+            if(Due(king.hurtAt,now,ref hurt))Play(Sound.Clip.PlayerHurt,w.eye,.92f);
+            if(Due(king.counterAt,now,ref counter))Play(Sound.Clip.BossHit,king.BossPosition(w.size,now),.84f);
+            if(run.swipesDodged>dodges)Play(Sound.Clip.BossDodge,w.eye,.72f);
+            dodges=run.swipesDodged;
         }
 
-        // ── helpers ───────────────────────────────────────────────────────────
-
-        bool IsNewCast(RogueCast c) => c.id > lastCastId;
-
-        int LatestCastId(RogueRun run)
+        void Play(Sound.Clip clip,Vector3 position,float gain)
         {
-            int max = lastCastId;
-            foreach (var c in run.casts)
-                if (c != null && c.id > max) max = c.id;
-            return max;
+            if (!synchronizing) sound.Play(clip,position,position.z<0,gain);
         }
 
         static Sound.Clip LaunchClipFor(SpellKind spell)
@@ -379,30 +199,6 @@ namespace BlackGate
                 case SpellKind.Aegis:  return Sound.Clip.CastAegis;
                 case SpellKind.Glaive: return Sound.Clip.CastGlaive;
                 default:               return Sound.Clip.CastBolt;
-            }
-        }
-
-        static Sound.Clip ImpactClipFor(SpellKind spell)
-        {
-            switch (spell)
-            {
-                case SpellKind.Ember:  return Sound.Clip.CastImpact;
-                case SpellKind.Frost:  return Sound.Clip.CastImpact;
-                case SpellKind.Chain:  return Sound.Clip.CastImpact;
-                case SpellKind.Nova:   return Sound.Clip.BombBurst;
-                case SpellKind.Aegis:  return Sound.Clip.AegisBlock;
-                default:               return Sound.Clip.CastImpact;
-            }
-        }
-
-        static Sound.Clip EnemyAppearClipFor(RogueKind kind)
-        {
-            switch (kind)
-            {
-                case RogueKind.Ghost:   return Sound.Clip.GhostWail;
-                case RogueKind.Pumpkin: return Sound.Clip.PumpkinBounce;
-                case RogueKind.Wraith:  return Sound.Clip.WraithScythe;
-                default:                return Sound.Clip.GhostWail;
             }
         }
     }

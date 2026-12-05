@@ -353,6 +353,14 @@ Shader "BlackGate/Glass"
                     Damage(rgb, alpha, m, uv, _ImpactB.xy, normalize(float2(0.82, 0.57)), _ImpactB.z, _ImpactB.w, 6.3, time);
                 }
 
+                if (_BrittleGlass>1.5 && _ImpactA.w>0)
+                {
+                    float edge=smoothstep(.30,1.02,length((uv-.5)*2));
+                    half hit=_ImpactA.w*(.10+.79*edge);
+                    rgb=lerp(rgb,half3(.82,.012,.041),hit);
+                    alpha=alpha+(1-alpha)*hit;
+                }
+
                 // white-out at the moment of impact
                 float flash = _Fx.z;
                 rgb += half3(0.9, 0.95, 1.0) * flash; alpha = saturate(alpha + flash);

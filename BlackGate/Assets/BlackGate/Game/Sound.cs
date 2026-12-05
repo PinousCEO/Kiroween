@@ -5,10 +5,7 @@ using UnityEngine;
 namespace BlackGate
 {
     /// <summary>
-    /// All sound is synthesised at start-up (no recordings ship with the prototype) and placed in the monitor's
-    /// frame, so a scrape that starts inside the picture and ends behind the chair is one source moving through one
-    /// space. The PC plays what belongs to the screen; the headset plays what belongs to the room. Without a
-    /// headset the PC plays both.
+    /// Places voices in monitor space. The linked headset owns the whole combat mix.
     /// </summary>
     public sealed class Sound
     {
@@ -66,6 +63,7 @@ namespace BlackGate
             // ── Rogue: outcome ───────────────────────────
             Victory,         // 승리 팡파레
             Defeat,          // 패배
+            PlayerHurt, CastSeam, CrownThunder,
             NewRun,          // 재시작
         }
 
@@ -73,22 +71,48 @@ namespace BlackGate
         readonly Transform frame;
         readonly bool headset;
         readonly Dictionary<Clip, AudioClip> clips = new Dictionary<Clip, AudioClip>();
+        readonly Dictionary<Clip, AudioClip[]> takes = new Dictionary<Clip, AudioClip[]>();
+        readonly Dictionary<Clip, int> nextTake = new Dictionary<Clip, int>();
+        readonly List<AudioClip> generatedClips = new List<AudioClip>();
         readonly List<AudioSource> voices = new List<AudioSource>();
         readonly AudioSource drone, buzz, heart, chitter;
         readonly GameObject host;
         readonly System.Random rng = new System.Random(7);
-        bool roomAudible = true;
+        bool roomAudible = true, combatAudio;
         float master = 0.8f;
         int lastStatuePose = -1, lastCrawlerPose = -1, lastCue;
         float lastCueTime;
         int next;
+        internal Action<AudioClip,float,float> CaptureOneShot;
 
         public Sound(Transform frame, bool headset)
         {
             this.frame = frame; this.headset = headset;
             host = new GameObject("Sound");
             host.transform.SetParent(frame, false);
-            foreach (Clip c in Enum.GetValues(typeof(Clip))) clips[c] = Build(c);
+            var recordings = new Dictionary<string, AudioClip>(StringComparer.Ordinal);
+            foreach (var recording in Resources.LoadAll<AudioClip>("RogueFoley"))
+                recordings.Add(recording.name, recording);
+            foreach (Clip cue in Enum.GetValues(typeof(Clip)))
+            {
+                string name = cue.ToString();
+                if (recordings.TryGetValue(name, out var original))
+                {
+                    clips[cue] = original;
+                    if (recordings.TryGetValue(name + "_2", out var second) &&
+                        recordings.TryGetValue(name + "_3", out var third))
+                    {
+                        takes.Add(cue, new[] { original, second, third });
+                        nextTake.Add(cue, 0);
+                    }
+                }
+                else
+                {
+                    clips[cue] = Build(cue);
+                    generatedClips.Add(clips[cue]);
+                    if (cue >= Clip.TitleBeat) Debug.LogWarning("Missing combat recording: " + name);
+                }
+            }
             for (int i = 0; i < 10; i++) voices.Add(Voice("Voice " + i, false));
             drone = Voice("Room tone", true); drone.clip = Loop("Drone", 8f, Drone); drone.spatialBlend = 0;
             buzz = Voice("Tube", true); buzz.clip = Loop("Buzz", 3f, Buzz);
@@ -120,21 +144,40 @@ namespace BlackGate
         /// <param name="room">true if the source is on the room side of the glass.</param>
         public void Play(Clip clip, Vector3 local, bool room, float volume)
         {
-            if (room && !roomAudible) return;
-            if (headset && !room) return;
+            if(combatAudio)
+            {
+                // One listener hears the whole crossing. In linked play Quest owns that mix.
+                if(!headset && !roomAudible)return;
+            }
+            else if ((room && !roomAudible) || (headset && !room))return;
             var v = voices[next++ % voices.Count];
             v.transform.position = frame.TransformPoint(local);
-            v.clip = clips[clip];
+            if (takes.TryGetValue(clip, out var variants))
+            {
+                int index = nextTake[clip];
+                v.clip = variants[index];
+                nextTake[clip] = (index + 1) % variants.Length;
+            }
+            else v.clip = clips[clip];
             v.spatialBlend = clip <= Clip.Unfold ? 0f : (headset ? 1f : 0.75f);
             v.pitch = 1f + (float)(rng.NextDouble() - 0.5) * 0.08f;
             v.volume = volume * master;
+            CaptureOneShot?.Invoke(v.clip,v.volume,v.pitch);
             v.Play();
         }
 
         /// <summary>Continuous layers, and on the headset the one-shots that the snapshot implies.</summary>
         public void Tick(GateWire w, Session s, float dt, float volume, bool roomSide)
         {
-            master = volume; roomAudible = roomSide;
+            master = volume; roomAudible = roomSide; combatAudio=w.Is(Cue.RogueRun);
+            if(combatAudio)
+            {
+                if(drone.isPlaying)drone.Stop();
+                if(buzz.isPlaying)buzz.Stop();
+                if(heart.isPlaying)heart.Stop();
+                if(chitter.isPlaying)chitter.Stop();
+                return;
+            }
             bool quiet = w.paused;
             if (!headset)
             {
@@ -179,7 +222,11 @@ namespace BlackGate
 
         public void Dispose()
         {
-            foreach (var c in clips.Values) UnityEngine.Object.Destroy(c);
+            foreach (var c in generatedClips) UnityEngine.Object.Destroy(c);
+            UnityEngine.Object.Destroy(drone.clip);
+            UnityEngine.Object.Destroy(buzz.clip);
+            UnityEngine.Object.Destroy(heart.clip);
+            UnityEngine.Object.Destroy(chitter.clip);
             if (host) UnityEngine.Object.Destroy(host);
         }
 
@@ -340,7 +387,7 @@ namespace BlackGate
                     {
                         float p1 = 0, p2 = 0;
                         var breath = Noise(1.1f, 1400, 7000);
-                        for (int i = 0; i < d.Length; i++)
+                        for (int i = 0; i < Mathf.Min(d.Length, breath.Length); i++)
                         {
                             float t = i / (float)d.Length;
                             float f = Mathf.Lerp(520, 1650, t * t) * (1 + 0.06f * Mathf.Sin(t * 190f));
@@ -551,7 +598,7 @@ namespace BlackGate
                             d[i] = Mathf.Sin(p1) * env * 0.5f;
                         }
                         var breath = Noise(0.8f, 300, 1800);
-                        for (int i = 0; i < d.Length; i++)
+                        for (int i = 0; i < Mathf.Min(d.Length, breath.Length); i++)
                         { float t2 = i / (float)d.Length; d[i] += breath[i] * 0.2f * (1 - t2); }
                     }
                     break;
@@ -624,7 +671,7 @@ namespace BlackGate
                             d[i] = Mathf.Sin(phase2) * env * 0.6f;
                         }
                         var nz = Noise(0.9f, 200, 4000);
-                        for (int i = 0; i < d.Length; i++)
+                        for (int i = 0; i < Mathf.Min(d.Length, nz.Length); i++)
                         { float t2 = i / (float)d.Length; d[i] += nz[i] * t2 * 0.4f; }
                     }
                     break;
@@ -657,6 +704,19 @@ namespace BlackGate
                     break;
 
                 // ── Rogue: outcome ────────────────────────────────────────────
+                case Clip.CrownThunder:
+                    d = new float[(int)(Rate*.78f)];
+                    Burst(d,0,.045f,1400,7400,.69f);
+                    Thump(d,.012f,160,45,.31f,.93f);
+                    Burst(d,.045f,.27f,140,1700,.57f);
+                    Thump(d,.16f,75,36,.39f,.37f);
+                    break;
+                case Clip.PlayerHurt:
+                    d=new float[Rate/2]; Thump(d,0,168,44,.13f,.92f);
+                    Burst(d,.015f,.09f,260,2600,.66f); Ping(d,.052f,318,.095f,.33f); break;
+                case Clip.CastSeam:
+                    d=new float[Rate/5]; Ping(d,0,1520,.036f,.61f);
+                    Ping(d,.022f,2210,.043f,.37f); break;
                 case Clip.Victory:
                     d = new float[(int)(Rate * 2.0f)];
                     Ping(d, 0,     261.6f, 0.5f,  0.6f);  // C4

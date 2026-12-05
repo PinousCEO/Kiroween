@@ -17,10 +17,27 @@ namespace BlackGate
         public Vector3 windupFrom, target, castFrom, castTo;
         public bool castHit, guidedBreach;
         public Vector2 glassPoint;
-        public int judgedSwipe;
+        public int judgedSwipe, thunderJudged;
+        public bool CastingStorm => guidedBreach && attacks>0 && attacks%2==0;
+        public const int ThunderCount=5;
+        public const float ThunderStep=.38f, ThunderRadius=.092f;
+        public static float StrikeTime(int i)=>SwipeContact+i*ThunderStep;
+        public Vector3 ThunderMark(Vector2 size,int i)
+        {
+            // The line of fire stays in front of the monitor at the position committed on windup.
+            float lane=i==4?0:((i%2==0?-1:1)*(i<2?.072f:.041f));
+            float spread=Mathf.Min(1f,size.x/.52f);
+            return new Vector3(target.x+lane*spread,
+                Mathf.Clamp(target.y-.13f,-.22f,size.y*.10f),
+                Mathf.Clamp(target.z*.52f,-.52f,-.14f)+(.016f*(i%3)));
+        }
+        public bool InThunderLane(Vector2 size,int i,Vector3 eye) =>
+            Mathf.Abs(eye.x-ThunderMark(size,i).x)<ThunderRadius;
+        public float ChargeEnd=>CastingStorm?StrikeTime(ThunderCount-1)+.45f:SwipeEnd;
         public float recoveryAgeAtDefeat;
-        public const float RoyalSummonHold=.56f, RoyalWindupHold=.88f;
-        public const float BurstDuration=.18f, SwipeDraw=.23f, SwipeContact=.47f, SwipeRelease=.65f, SwipeEnd=.84f;
+        public const float RoyalSummonHold=1.72f, RoyalWindupHold=.88f;
+        public const float BurstDuration=.20f, LiftBegin=.32f, LiftPeak=1.02f,
+            SwipeDraw=1.29f, SwipeContact=1.57f, SwipeRelease=1.83f, SwipeEnd=2.03f;
         public HuntRound() { for (int i=0;i<capture.Length;i++) capture[i]=-1; }
         public float CaptureTime(int i) => capture[i]<0 ? float.PositiveInfinity : capture[i];
         public bool Over => phase == HuntPhase.Won || phase == HuntPhase.Lost;
@@ -45,7 +62,7 @@ namespace BlackGate
         {
             windupFrom=BossPosition(size,now);
             target=eye;
-            attacks++;
+            attacks++; thunderJudged=0;
             Change(HuntPhase.Windup,now);
         }
         public Vector3 BossPosition(Vector2 size,float t)
@@ -56,6 +73,12 @@ namespace BlackGate
                 var waiting=RoyalAtGlass(size);
                 // The lower sternum bears the weight against the inside of the pane.
                 // The head and leading shoulder breach by rotation about this anchor.
+                if (phase==HuntPhase.Summon)
+                {
+                    float lift=Rise(.16f,1.38f,age);
+                    float settle=Mathf.Sin(Mathf.PI*Rise(1.06f,RoyalSummonHold,age));
+                    waiting+=RoyalHeight(size)*new Vector3(.24f*(1-lift),-.85f*(1-lift)+.035f*settle,2.7f*(1-lift));
+                }
                 return waiting + new Vector3(-.05f,.035f,-.21f)*RoyalScale(size)*RoyalLunge(t);
             }
             Vector3 rest=new Vector3(0,size.y*.07f,size.y*.31f);
@@ -74,10 +97,10 @@ namespace BlackGate
         }
         // Room-space reach is measured in metres even on a television-sized panel.
         public static float RoyalHeight(Vector2 size)=>Mathf.Min(size.y,.48f);
-        public static float RoyalScale(Vector2 size)=>RoyalHeight(size)*.66f;
+        public static float RoyalScale(Vector2 size)=>RoyalHeight(size)*.91f;
         // The face, including the bridge of the nose, stands just inside the pane.
         // Calibrated projection does the framing; the camera never moves toward the king.
-        public static Vector3 RoyalAtGlass(Vector2 size)=>new Vector3(0,-.30f*RoyalHeight(size),.46f*RoyalScale(size));
+        public static Vector3 RoyalAtGlass(Vector2 size)=>new Vector3(0,-.34f*RoyalHeight(size),.46f*RoyalScale(size));
         public static float BurstProgress(float seconds)
         {
             float u=Mathf.Clamp01(seconds/BurstDuration), remaining=1-u;
@@ -95,7 +118,7 @@ namespace BlackGate
         public float RoyalDraw(float t)
         {
             float age=t-phaseAt;
-            return phase==HuntPhase.Charge?Rise(.03f,.17f,age)*(1-Rise(SwipeDraw,SwipeContact,age)):0;
+            return phase==HuntPhase.Charge?Rise(LiftBegin,LiftPeak,age)*(1-Rise(SwipeDraw,SwipeContact,age)):0;
         }
         public float RoyalFollow(float t)
         {
@@ -192,7 +215,7 @@ namespace BlackGate
             if(chargeAge<SwipeContact)
             {
                 float u=Mathf.InverseLerp(SwipeDraw,SwipeContact,chargeAge);
-                return SafePalm(guard+RoyalHeight(size)*(new Vector3(-1.02f,.37f,.19f)*(1-u)*(1-u)*(1+2*u)
+                return SafePalm(guard+RoyalHeight(size)*(new Vector3(-.83f,.68f,.25f)*(1-u)*(1-u)*(1+2*u)
                     + velocity*((SwipeContact-SwipeDraw)*(u-1)*u*u)));
             }
             float v=Mathf.InverseLerp(SwipeContact,SwipeRelease,chargeAge);

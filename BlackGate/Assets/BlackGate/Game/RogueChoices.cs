@@ -8,6 +8,9 @@ namespace BlackGate
         VisualElement spellbook, battleStrip, draftSheet, battleFooter, hpFill, manaFill, bossFill, bossBar, endSheet;
         Label battleWave, battleCount, battleHearts, battleMana, castHint, recallHint, switchHint, battleAction;
         Label draftTitle, draftInput, endTitle, endStage, endKills, endReturns, endDodges, endBook, endCharms, endInput, openingHint;
+        VisualElement breachFlag, fuseRow, warningTrack;
+        readonly VisualElement[] fuseInks=new VisualElement[RogueRun.WaveCount];
+        Label breachTitle, breachOrder, focusedCard;
         RogueRun printedResult;
         readonly DraftCard[] offers = new DraftCard[3];
         int lastMana = -1, lastMaxMana = -1, lastHearts = -1, lastMaxHearts = -1;
@@ -39,8 +42,16 @@ namespace BlackGate
             battleCount = Text(progressBlock, "", "rg-count");
             bossBar = El(progressBlock, "rg-track");
             bossFill = El(bossBar, "rg-boss-fill");
+            breachFlag=El(spellbook,"rg-breach");
+            breachFlag.pickingMode=PickingMode.Ignore;
+            breachTitle=Text(breachFlag,"","rg-breach-title");
+            breachOrder=Text(breachFlag,"","rg-breach-order");
+            warningTrack=El(breachFlag,"rg-breach-timer");
+            focusedCard=Text(spellbook,"","rg-focused-card");
             battleFooter = El(spellbook, "rg-footer");
             var spell = El(battleFooter, "rg-equipped");
+            fuseRow=El(spell,"rg-spectrum");
+            for(int i=0;i<fuseInks.Length;i++)fuseInks[i]=El(fuseRow,"rg-spectrum-ink");
             castHint = Text(spell, "", "rg-equipped-spell");
             recallHint = Text(spell, "", "rg-cast-controls");
             switchHint = Text(spell, "", "rg-cast-controls");
@@ -118,6 +129,41 @@ namespace BlackGate
             bool title=run.phase==RoguePhase.Title;
             bool battle = run.phase==RoguePhase.Wave || run.phase==RoguePhase.Boss;
             bool flatDraft = draft && !game.Live && !game.RoomView;
+            bool warning=battle && run.phase==RoguePhase.Boss &&
+                (run.boss.phase==HuntPhase.Summon || run.boss.phase==HuntPhase.Windup ||
+                 run.boss.phase==HuntPhase.Charge && S.cueTime-run.boss.phaseAt<HuntRound.SwipeContact);
+            Show(breachFlag,warning);
+            if(warning)
+            {
+                bool summon=run.boss.phase==HuntPhase.Summon;
+                bool raised=run.boss.phase==HuntPhase.Charge;
+                float duration=summon?HuntRound.RoyalSummonHold:raised?HuntRound.SwipeContact:HuntRound.RoyalWindupHold;
+                float progress=Mathf.Clamp01((S.cueTime-run.boss.phaseAt)/duration);
+                breachTitle.text=summon?"BOSS INCOMING":run.boss.CastingStorm?"CROWN STORM":raised?"ROYAL CLEAVE":"BREACH WARNING";
+                breachOrder.text=summon?"THE BONE KING":run.boss.CastingStorm?"FIVE STRIKES   /   LEAN CLEAR":"LEAN TO DODGE";
+                breachFlag.style.opacity=Mathf.Lerp(.80f,1f,Mathf.SmoothStep(0,1,progress*9));
+                warningTrack.style.width=Length.Percent(100*(1-progress));
+            }
+            int focus=game.RogueAimedCard;
+            bool inspect=draft && !flatDraft && (uint)focus<3;
+            Show(focusedCard,inspect);
+            if(inspect)
+            {
+                int id=run.OfferedCard(focus);
+                focusedCard.text=RogueRun.CardName(id)+"   /   "+RogueRun.CardDescription(id);
+            }
+            if(battle)
+            {
+                int inks=0;
+                for(int i=0;i<RogueRun.CardCount && inks<fuseInks.Length;i++)
+                    if(RogueRun.IsCastCard(i) && run.Rank((RogueAugment)i)>0)
+                    {
+                        var chip=fuseInks[inks++];Show(chip,true);
+                        chip.style.backgroundColor=RogueRun.CardInk((RogueAugment)i);
+                    }
+                for(int i=inks;i<fuseInks.Length;i++)Show(fuseInks[i],false);
+                Show(fuseRow,inks>0);
+            }
             Show(draftSheet, flatDraft);
             Show(battleStrip, battle);
             Show(battleFooter, battle);
@@ -212,7 +258,7 @@ namespace BlackGate
             bool boss = run.phase == RoguePhase.Boss;
             Show(bossBar, boss);
             battleWave.text = boss ? "Bone King" : "Wave " + run.wave + " / " + RogueRun.WaveCount;
-            battleCount.text = boss ? "BOSS   " + run.boss.bossHp + " / " + RogueRun.BossHealth : run.waveKills + " / " + run.waveGoal + " defeated";
+            battleCount.text = boss ? "BOSS   " + run.boss.bossHp + " / " + RogueRun.BossHealth : run.RoundName+"   "+run.waveKills+" / "+run.waveGoal;
             if (boss) bossFill.style.width = Length.Percent(run.boss.bossHp * (100f / RogueRun.BossHealth));
             bool shieldReady=run.spell==SpellKind.Aegis && run.AegisActive(S.cueTime);
             bool mineLive=run.spell==SpellKind.Mine && run.MineActive(S.cueTime);
@@ -270,7 +316,7 @@ namespace BlackGate
                 }
             }
             battleAction.EnableInClassList("rg-tactic", run.phase == RoguePhase.Wave && S.cueTime - run.dryAt >= .9f);
-            Show(battleAction, action.Length > 0);
+            Show(battleAction, action.Length > 0 && !warning);
             battleAction.text = action;
         }
         internal static string RunLoadout(RogueRun run,bool charms)

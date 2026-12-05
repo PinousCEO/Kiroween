@@ -198,9 +198,9 @@ def card(k):
         d.line(points,fill=gold,width=4)
     title=font('SansCondensed-SemiBold',57)
     while d.textlength(name,font=title)>433:title=font('SansCondensed-SemiBold',title.size-1)
-    d.text((256,466),name,font=title,anchor='mt',fill=(43,32,43))
-    for size in range(30,20,-1):
-        bodyfont=font('Sans-Medium',size)
+    d.text((256,451),name,font=title,anchor='mt',fill=(43,32,43))
+    for size in range(43,31,-1):
+        bodyfont=font('SansCondensed-SemiBold',size)
         lines=[]
         for word in description.split():
             if not lines or d.textlength(lines[-1]+' '+word,font=bodyfont)>425:lines.append(word)
@@ -208,10 +208,10 @@ def card(k):
         if len(lines)<=3:break
     assert len(lines)<=3,(name,description)
     for n,line in enumerate(lines):
-        d.text((256,553+n*36),line,anchor='mt',font=bodyfont,fill=(54,40,50))
+        d.text((256,524+n*44),line,anchor='mt',font=bodyfont,fill=(54,40,50))
     cost=f'{cost} MP' if spell else 'PASSIVE'
     d.line((80,672,193,672),fill=(141,115,80),width=2);d.line((319,672,432,672),fill=(141,115,80),width=2)
-    d.text((256,660),cost,font=font('Mono-SemiBold',26),anchor='mt',fill=(68,46,49))
+    d.text((256,660),cost,font=font('Mono-SemiBold',32),anchor='mt',fill=(53,36,42))
     for x in [37,475]:
         d.line([(x,439),(x,668)],fill=(157,127,92),width=1)
     im.save(OUT/(ids[k]+'.png'),optimize=True)
@@ -224,10 +224,10 @@ if __name__=="__main__":
         for name in selected:card(ids.index(name))
         raise SystemExit(0)
 for k in range(len(cards)):card(k)
-for mode,phrase in [('Hands','POINT OR LOOK AT A CARD, THEN PINCH'),('Desktop','CLICK A SPELL   /   1   2   3')]:
+for mode,phrase in [('Hands','AIM AT A CARD   /   PINCH'),('Desktop','CLICK A SPELL   /   1  2  3')]:
     im=Image.new('RGB',(768,78),(33,24,47));d=ImageDraw.Draw(im)
     d.rounded_rectangle((4,4,763,73),21,outline=(211,176,121),width=3)
-    d.text((384,38),phrase,anchor='mm',font=font('Mono-SemiBold',26),fill=(249,226,188))
+    d.text((384,38),phrase,anchor='mm',font=font('Mono-SemiBold',35),fill=(249,226,188))
     im.save(OUT/(mode+'.png'),optimize=True)
 
 for n,numeral in enumerate(("I","II","III"),1):

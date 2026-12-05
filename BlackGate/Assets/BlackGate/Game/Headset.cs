@@ -12,6 +12,7 @@ namespace BlackGate
         QuestSurvey survey;
         QuestPairingPad pairingPad;
         float feltHuntHit=-100;
+        bool heardRun, resumeRunAudio;
         readonly GateWire idle = new GateWire { paused = true, casual = true };
 
         void StartHeadset()
@@ -34,6 +35,7 @@ namespace BlackGate
         {
             if (pairingPad!=null && pairingPad.Tick())
             {
+                resumeRunAudio = heardRun;
                 survey.PauseForPairing();
                 link.Tick(survey.sample,null);
                 stage.Apply(idle,0);
@@ -47,6 +49,7 @@ namespace BlackGate
             var remote = link?.wire;
             if (remote == null || !survey.sample.tracked || !connected)
             {
+                resumeRunAudio = heardRun;
                 // no calibration or no PC: draw nothing that could be mistaken for the game continuing
                 stage.Apply(idle, 0);
                 if (Volume > 0) Volume = 0;
@@ -74,14 +77,20 @@ namespace BlackGate
             stage.Apply(remote, remote.paused ? 0 : dt);
             survey.sample.readyArenaSeed=stage.RogueArenaReady && remote.rogue!=null ? remote.rogue.seed : 0;
             remote.draftFocus=focus;
-            float hurt=remote.hunt?.hurtAt ?? -100;
-            if(!remote.paused && hurt>=0 && hurt!=feltHuntHit && remote.cueTime-hurt<.22f)
+            float hurt=remote.rogue?.boss?.hurtAt ?? remote.hunt?.hurtAt ?? -100;
+            if(!resumeRunAudio && !remote.paused && hurt>=0 && hurt!=feltHuntHit && remote.cueTime-hurt<.22f)
             {
                 Rumble(XRNode.RightHand); Rumble(XRNode.LeftHand);
             }
             feltHuntHit=hurt;
             if (Volume != remote.volume) Volume = remote.volume;
             sound?.Tick(remote, null, dt, remote.volume, true);
+            if(!remote.paused && remote.volume>0 && remote.Is(Cue.RogueRun) && rogueSound!=null)
+            {
+                rogueSound.Tick(remote,resumeRunAudio);
+                heardRun = true;
+                resumeRunAudio = false;
+            }
             remote.time = time; remote.cueTime = cue;
             for (int i = 0; i < Subject.Count; i++) remote.entities[i].poseTime -= lead;
         }

@@ -18,6 +18,7 @@ namespace BlackGate
                     (bomb.phase == SoulBombPhase.Orbit || bomb.phase == SoulBombPhase.Held))
                 {
                     var p = run.SoulBombPosition(i, now, w.eye);
+                    Chorus(p,w.eye-p,.039f,now*2+i,.8f);
                     bool held = bomb.phase == SoulBombPhase.Held;
                     float forming = SoulBombs.Conjured(bomb, now);
                     var fuse = p + SoulBombs.Pose(i, now, 0) * new Vector3(.14f, 1.065f, 0) * (RogueRun.SoulBombRadius * forming);
@@ -37,7 +38,10 @@ namespace BlackGate
                 if (bomb.phase == SoulBombPhase.Flying && combat && age >= 0)
                 {
                     float phase = Mathf.Clamp01(age / bomb.duration);
+                    var point=RogueRun.SoulBombFlightPosition(bomb.start,bomb.seam,bomb.end,phase,bomb.roomFlight);
+                    Chorus(point,w.eye-point,.032f,phase*8,.84f);
                     BombSlipstream(bomb.start, bomb.seam, bomb.end, phase, bomb.duration, bomb.roomFlight, ink);
+                    if(!bomb.roomFlight)LanternBloom(w,bomb.seam,age-bomb.duration*.5f,bomb.shotId,ink);
                     if (!bomb.roomFlight && phase <= .81f)
                     {
                         float punch = Mathf.Exp(-Mathf.Pow((phase - .5f) * 11f, 2));
@@ -124,23 +128,26 @@ namespace BlackGate
         {
             float tail = Mathf.Max(0, head - .17f / travel);
             if (head - tail < .002f) return;
-            for (int band = 0; band < 2; band++)
+            int bands = colourCount > 1 ? colourCount : 2;
+            for (int band = 0; band < bands; band++)
             {
+                Color tint = colourCount > 1 ? learnedInks[band] : (band == 0 ? ink : Pearl);
                 for (int i = 0; i < corePath.Length; i++)
                 {
                     float u = i / (float)(corePath.Length - 1);
                     float phase = Mathf.Lerp(tail, head, u);
                     var p = RogueRun.SoulBombFlightPosition(start, seam, end, phase, room);
-                    float spread = .016f * (1f - u) * Mathf.Clamp01(Mathf.Abs(p.z) / .045f);
-                    corePath[i] = p + XY(phase * 7f + band * Mathf.PI) * spread;
+                    float spread = .018f * (1f - u) * Mathf.Clamp01(Mathf.Abs(p.z) / .045f);
+                    corePath[i] = p + XY(phase * 7f + band * Tau / bands) * spread;
                 }
-                Strip(corePath, band == 0 ? .006f : .0031f, band == 0 ? ink : Pearl, .92f);
+                Strip(corePath, colourCount > 1 ? .004f : (band == 0 ? .006f : .0031f), tint, .92f);
             }
         }
 
         void SoulBlast(Vector3 centre, Vector3 start, bool room, float age, float radius, Color ink)
         {
             float u = Mathf.Clamp01(age / .64f), fade = 1f - u;
+            Chorus(centre,eye-centre,Mathf.Max(.002f,radius*u),age*7,fade);
             float front = radius * (1f - Mathf.Pow(1f - Mathf.Min(1f, age / .43f), 3));
             Vector3 x = Vector3.right, y = Vector3.up;
             if (room && (start - centre).sqrMagnitude > .0001f)
@@ -160,10 +167,11 @@ namespace BlackGate
                 Vector3 direction = x * Mathf.Cos(a) + y * Mathf.Sin(a);
                 float reach = front * (.76f + .17f * Mathf.Cos(petal * 2.13f));
                 Vector3 end = centre + direction * reach + Vector3.forward * (depth * Mathf.Sin(2f * a));
-                Line(end - direction * .049f * fade, end, .0032f * fade, Alpha(Gold, fade));
+                var petalInk = colourCount > 1 ? learnedInks[petal % colourCount] : Gold;
+                Line(end - direction * .049f * fade, end, .0032f * fade, Alpha(petalInk, fade));
                 if (petal % 2 == 0)
                     Arc(centre, x, y, front * (.68f + u * .16f),
-                        a + u * .3f, .52f, 7, .0041f * fade, Alpha(Gold, .86f * fade));
+                        a + u * .3f, .52f, 7, .0041f * fade, Alpha(petalInk, .86f * fade));
             }
             float glowRadius = Mathf.Min(radius * .33f, Mathf.Abs(centre.z) * .8f) * fade * fade;
             Glow(centre, glowRadius, Alpha(ink, .82f * fade));

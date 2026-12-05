@@ -280,13 +280,18 @@ namespace BlackGate
             }
             var velocity=corePath[corePath.Length-1]-corePath[corePath.Length-3];
             if(velocity.sqrMagnitude<.0000001f)return;
-            // Body lengthens along its velocity while the fabric is being pulled.
-            // Back each sample off the body centre so the wake meets the hem.
+            // Each sample is the hem's historical location. The newest sample
+            // uses exactly the body's tangent, including where it crosses the pane.
             for(int j=0;j<corePath.Length;j++)
             {
-                float u=j/(float)(corePath.Length-1);
-                var tangent=corePath[Mathf.Min(corePath.Length-1,j+1)]-corePath[Mathf.Max(0,j-1)];
-                helixPath[j]=corePath[j]-tangent.normalized*(scale*.51f*Mathf.SmoothStep(0,1,u));
+                float lag=length*(1-j/(float)(corePath.Length-1));
+                float clock=w.cueTime-lag,past=age-lag;
+                float pastScale=GhostHouseFlight.Scale(slot,clock,past);
+                var delta=corePath[Mathf.Min(corePath.Length-1,j+1)]-corePath[Mathf.Max(0,j-1)];
+                var crown=j==corePath.Length-1 ? GhostHouseFlight.Tangent(slot,clock,w.seat,w.size,past) : delta.normalized;
+                if(!GhostHouseFlight.FollowsTangent(slot,past))
+                    crown=GhostHouseFlight.Rotation(slot,clock,w.seat,w.size,past,corePath[j],crown)*Vector3.up;
+                helixPath[j]=corePath[j]-crown*(.48f*pastScale);
             }
             float width=Mathf.Min(.75f*scale,Mathf.Min(w.size.x,w.size.y)*.13f)*strength;
             Color rich=Color.Lerp(tint,new Color(.12f,.44f,.52f),.35f);
@@ -352,7 +357,7 @@ namespace BlackGate
                     {
                         float seed=Hash(j+9.71f);
                         float fall=Mathf.Repeat(seed*3+age*(.56f+.53f*seed),1);
-                        float a=j*2.39996f+.38f*age+fall*fall*.48f;
+                        float a=j*2.39996f+.38f*age+fall*fall*4.2f;
                         var radial=XY(a);
                         var p=centre+radial*(radius*(1.37f-.55f*fall*fall));
                         p.z=radius*Mathf.Lerp(-.53f,.32f,fall);
@@ -366,7 +371,7 @@ namespace BlackGate
                 for(int i=0;i<GhostHouseFlight.Count;i++)
                 {
                     float flight=GhostHouseFlight.Flight(i,age);
-                    float tailLife=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.37f,.98f,age-GhostHouseFlight.CrossAge(i)));
+                    float tailLife=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.46f,1.65f,age-GhostHouseFlight.CrossAge(i)));
                     if(flight<=0 || tailLife<=0)continue;
                     VisitorWake(w,i,age,flight,tailLife);
                 }

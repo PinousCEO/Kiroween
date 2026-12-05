@@ -411,6 +411,10 @@ namespace BlackGate
             float t=w.cueTime;
             float royal=w.rogue.phase==RoguePhase.Boss?Mathf.SmoothStep(0,1,(t-w.rogue.phaseAt)/.30f):0;
             root.localScale=new Vector3(Mathf.Max(.30f,w.size.x/.598f),Mathf.Max(.30f,w.size.y/.336f),1);
+            // Shake only the arena scenery; keep the measured pane and both eye projections registered.
+            float age=t-(w.rogue.boss?.hurtAt??-100);
+            float impulse=age>=0 && age<.32f?Mathf.Pow(1-age/.32f,2)*w.intensity:0;
+            root.localPosition=new Vector3(Mathf.Sin(age*71),Mathf.Sin(age*55+.3f)*.6f,0)*(w.size.y*.04f*impulse);
             surface.SetVector("_CourtScale",root.localScale);
             heart.localRotation=Quaternion.Euler(0,0,-t*1.4f);
             surface.SetFloat(Clock,t);surface.SetFloat(Royal,royal);

@@ -13,12 +13,12 @@ namespace BlackGate
         readonly Transform root, instruction;
         readonly Transform[] slots = new Transform[3], trims = new Transform[3];
         readonly Material[] ink = new Material[3], rankInk = new Material[3];
-        readonly Texture2D[] ranks = new Texture2D[RogueRun.WaveCount];
+        readonly Texture2D[] ranks = new Texture2D[RogueRun.MaxCardRank];
         readonly int[] shownRank = { -1,-1,-1 };
         readonly int[] shown = { -1, -1, -1 };
         readonly Texture2D[] prints = new Texture2D[RogueRun.CardCount];
-        readonly TextMesh instructionText;
-        const string HandHelp="Point or look at a card, then pinch";
+        readonly Material instructionFace;
+        readonly Texture2D handGuide, desktopGuide;
         readonly Mesh face, band, brightBorder;
         readonly Kit kit;
         SoulBombCard bombCard;
@@ -43,8 +43,8 @@ namespace BlackGate
                 Print(slot,"Printed face",face,ink[i],Vector3.back*.002f);
                 Print(slot,"Gilded edge",band,brass,Vector3.zero);
                 rankInk[i]=Paper(kit,Color.white);
-                kit.Panel(slot,"Offered rank",new Vector3(0,-.652f,-.003f),Quaternion.identity,
-                    new Vector2(.217f,.059f),rankInk[i],Realm.RoomLayer,Realm.RoomLight);
+                kit.Panel(slot,"Offered rank",new Vector3(0,-.654f,-.010f),Quaternion.identity,
+                    new Vector2(.32f,.087f),rankInk[i],Realm.RoomLayer,Realm.RoomLight);
                 var back=Print(slot,"Enamel back",face,reverse,Vector3.forward*.048f);
                 back.localRotation=Quaternion.Euler(0,180,0);
                 trims[i]=Print(slot,"Selection trim",brightBorder,light,Vector3.back*.004f);
@@ -56,23 +56,12 @@ namespace BlackGate
                 brass,Realm.RoomLayer,Realm.RoomLight);
             kit.Panel(instruction,"Plum enamel",Vector3.back*.001f,Quaternion.identity,new Vector2(2.16f,.165f),
                 reverse,Realm.RoomLayer,Realm.RoomLight);
-            var type=Kit.Node(instruction,"Hand control",Vector3.back*.002f,Realm.RoomLayer);
-            instructionText=type.gameObject.AddComponent<TextMesh>();
-            instructionText.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            instructionText.fontSize=72;
-            instructionText.characterSize=.014f;
-            instructionText.anchor=TextAnchor.MiddleCenter;
-            instructionText.alignment=TextAlignment.Center;
-            instructionText.color=new Color32(255,235,193,255);
-            instructionText.text=HandHelp;
-            var letters=type.GetComponent<MeshRenderer>();
-            letters.sharedMaterial=instructionText.font.material;
-            letters.renderingLayerMask=Realm.RoomLight;
-            letters.shadowCastingMode=ShadowCastingMode.Off;
-            letters.receiveShadows=false;
-            var bounds=letters.localBounds.size;
-            if(bounds.x>.0001f && bounds.y>.0001f)
-                type.localScale=Vector3.one*Mathf.Min(2.02f/bounds.x,.132f/bounds.y);
+            handGuide=Resources.Load<Texture2D>("RogueCards/Hands");
+            desktopGuide=Resources.Load<Texture2D>("RogueCards/Desktop");
+            instructionFace=Paper(kit,Color.white);
+            instructionFace.mainTexture=handGuide;
+            kit.Panel(instruction,"Gesture guide",Vector3.back*.008f,Quaternion.identity,
+                new Vector2(2.16f,.22f),instructionFace,Realm.RoomLayer,Realm.RoomLight);
             root.gameObject.SetActive(false);
         }
 
@@ -206,9 +195,9 @@ namespace BlackGate
                 if(isBomb)bombSlot=t;
                 if(id>=0 && id<prints.Length && shown[i]!=id)
                 {
-                    if(!isBomb && !prints[id]) prints[id]=Resources.Load<Texture2D>("RogueCards/"+(RogueAugment)id);
-                    ink[i].mainTexture=isBomb?Texture2D.whiteTexture:prints[id];
-                    ink[i].SetColor("_Color",isBomb?new Color(.115f,.08f,.18f):Color.white);
+                    if(!prints[id]) prints[id]=Resources.Load<Texture2D>("RogueCards/"+(RogueAugment)id);
+                    ink[i].mainTexture=prints[id];
+                    ink[i].SetColor("_Color",Color.white);
                     shown[i]=id;
                 }
                 if (id>=0 && id<prints.Length)
@@ -225,7 +214,7 @@ namespace BlackGate
             if(desktopInstructions!=w.simulatedPalm)
             {
                 desktopInstructions=w.simulatedPalm;
-                instructionText.text=desktopInstructions?"Click a spell or press 1, 2, 3":HandHelp;
+                instructionFace.mainTexture=desktopInstructions?desktopGuide:handGuide;
             }
             instruction.localPosition=Center(1,w.size)+Vector3.down*(width*.90f);
             if(instruction.gameObject.activeSelf==revealing) instruction.gameObject.SetActive(!revealing);

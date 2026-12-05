@@ -146,11 +146,67 @@ namespace BlackGate
             p=Vector3.LerpUnclamped(a,b,along);
             return along>=0&&along<=1&&Mathf.Abs(p.x)<screen.x*.5f&&Mathf.Abs(p.y)<screen.y*.5f;
         }
+        readonly Color[] learnedInks=new Color[RogueRun.WaveCount];
+        int colourCount;
+
+        void ReadSpellColours(RogueRun run)
+        {
+            colourCount=0;
+            for(int id=0;id<RogueRun.CardCount && colourCount<learnedInks.Length;id++)
+                if(RogueRun.IsCastCard(id) && run.Rank((RogueAugment)id)>0)
+                    learnedInks[colourCount++]=RogueRun.CardInk((RogueAugment)id);
+        }
+
+        // Each learned colour has its own arc and its own moving tip, in both rendering layers.
+        void Chorus(Vector3 centre,Vector3 normal,float radius,float turn,float opacity)
+        {
+            if(colourCount<2 || radius<=.001f || normal.sqrMagnitude<.00001f)return;
+            Basis(normal.normalized,out var x,out var y);
+            float sector=Tau/colourCount;
+            for(int i=0;i<colourCount;i++)
+            {
+                float a=turn+sector*i;
+                var tint=Alpha(learnedInks[i],opacity);
+                Arc(centre,x,y,radius,a,sector*.84f,10,radius*.125f,tint);
+                var tip=centre+radius*(x*Mathf.Cos(a)+y*Mathf.Sin(a));
+                Glow(tip,radius*.23f,tint);
+            }
+        }
+
+        void WovenShot(GateWire w,RogueCast shot)
+        {
+            if(colourCount<2 || shot.travel<=0)return;
+            float age=w.cueTime-shot.at;
+            var axis=shot.to-shot.from;
+            if(age<0 || age>shot.travel+.32f || axis.sqrMagnitude<.0001f)return;
+            if(shot.from.z*shot.to.z<0 && !Glass(shot.from,shot.to,out _,out _))return;
+            if(age>=shot.travel)
+            {
+                float fade=1-(age-shot.travel)/.32f;
+                if(shot.hit)Chorus(shot.to,w.eye-shot.to,.018f+(1-fade)*.07f,shot.id+age*5,fade);
+                return;
+            }
+            Basis(axis.normalized,out var x,out var y);
+            float head=age/shot.travel, tail=Mathf.Max(0,head-.38f);
+            for(int i=0;i<colourCount;i++)
+            {
+                for(int j=0;j<helixPath.Length;j++)
+                {
+                    float u=j/(float)(helixPath.Length-1), at=Mathf.Lerp(tail,head,u);
+                    var point=shot.from+axis*at;
+                    float a=at*15+i*Tau/colourCount+shot.id;
+                    helixPath[j]=point+(x*Mathf.Cos(a)+y*Mathf.Sin(a))*.013f*Mathf.SmoothStep(0,1,at*18);
+                }
+                Strip(helixPath,.0034f,learnedInks[i],.94f);
+            }
+        }
+
         public void Draw(GateWire w)
         {
             var run=w.rogue;
             if (run.phase==RoguePhase.Opening && run.openingReady)
                 DrawOpeningWisps(w,w.cueTime-run.phaseAt);
+            ReadSpellColours(run);
             DrawAttunement(w);
             bool combat=run.phase==RoguePhase.Wave || run.phase==RoguePhase.Boss;
             if(combat && !run.SoulBombsActive && w.palmValid && w.palmForward.sqrMagnitude>.3f)
@@ -160,11 +216,25 @@ namespace BlackGate
                 var ink=Ink(run.spell);
                 // The sight at the panel remains easy to aim. At the palm only a
                 // faint glint remains between releases so the hand reads through it.
+                Chorus(hand,direction,.019f,w.cueTime*1.8f,.85f);
+                if(run.LanternTier>0)
+                {
+                    Basis(direction,out var right,out var up);
+                    int lights=2*run.LanternTier+1;
+                    for(int i=0;i<lights;i++)
+                    {
+                        float a=w.cueTime*1.5f+Tau*i/lights;
+                        var c=colourCount>0?learnedInks[i%colourCount]:ink;
+                        var p=hand+(right*Mathf.Cos(a)+up*Mathf.Sin(a))*.031f-direction*.014f;
+                        Glow(p,.007f,Alpha(c,.78f));Glow(p,.0029f,Alpha(Pearl,.84f));
+                    }
+                }
                 Seal(hand,direction,.009f,w.cueTime*.37f,ink,.27f,5);
                 Glow(hand,.005f,Alpha(ink,.17f));
                 if(Glass(w.palm,w.palm+direction*4,out _,out var contact))
                 {
                     contact.z=.003f;
+                    Chorus(contact,Vector3.back,.011f,-w.cueTime*1.8f,.78f);
                     for(int i=0;i<4;i++)Arc(contact,Vector3.right,Vector3.up,.0055f,i*Mathf.PI*.5f+.25f,.86f,4,.0009f,Alpha(ink,.85f));
                 }
             }
@@ -172,6 +242,10 @@ namespace BlackGate
                 if(cast!=null && cast.id>0 && cast.spell!=SpellKind.Echo)
                 {
                     Cast(w,cast);
+                    WovenShot(w,cast);
+                    if(run.LanternTier>0 && w.cueTime>=cast.at && w.cueTime-cast.at<cast.travel+.48f &&
+                        Glass(cast.from,cast.to,out float along,out var seam))
+                        LanternBloom(w,seam,w.cueTime-cast.at-along*cast.travel,cast.id,Ink(cast.spell));
                     Threshold(w,cast);
                 }
             Threshold(w,run.seamWard);
@@ -380,6 +454,33 @@ namespace BlackGate
             }
             Glow(center,.053f*fade,Alpha(color,fade));
         }
+        // Each shoot-through opens one rosette on the real pane. Its filaments
+        // start in the room and curl into the court under the same clock.
+        void LanternBloom(GateWire w,Vector3 seam,float age,int seed,Color baseInk)
+        {
+            int tier=w.rogue.LanternTier;
+            if(tier==0 || age<0 || age>=.48f)return;
+            float u=age/.48f,fade=(1-u)*Mathf.Clamp01(w.intensity);
+            float reach=Mathf.Min(w.size.x,w.size.y)*(.10f+.03f*tier);
+            int petals=3+tier*2;
+            for(int i=0;i<petals;i++)
+            {
+                float a=i*Tau/petals+seed*.72f;
+                var c=colourCount==0?baseInk:learnedInks[i%colourCount];
+                Vector3 last=seam;
+                for(int k=0;k<=5;k++)
+                {
+                    float s=Mathf.Max(0,u-.38f*(1-k/5f));
+                    float r=reach*(1-(1-s)*(1-s));
+                    float turn=a+s*(.65f+.12f*tier);
+                    var tip=seam+new Vector3(r*Mathf.Cos(turn),r*Mathf.Sin(turn),reach*(s*1.10f-.29f));
+                    if(k>0)Line(last,tip,.0021f,Alpha(c,fade));
+                    if(k==5){Glow(tip,.007f,Alpha(c,fade));Glow(tip,.0024f,Alpha(Pearl,fade));}
+                    last=tip;
+                }
+            }
+        }
+
         void Sustained(GateWire w)
         {
             var run=w.rogue; float t=w.cueTime;
@@ -467,6 +568,177 @@ namespace BlackGate
                 if(i%3==1)Glow(tip,.006f*scale*fade,Alpha(Pearl,fade));
             }
         }
+        // Stage the coronation behind the actor, then carry its fire across the
+        // physical pane at the first fracture. Both views sample the host clock.
+        public void RoyalEntrance(GateWire w,HuntRound king)
+        {
+            float age=w.cueTime-king.phaseAt;
+            float height=HuntRound.RoyalHeight(w.size);
+            float brightness=Mathf.Clamp01(w.intensity)*Mathf.Lerp(.52f,1,Mathf.Clamp01(w.flash));
+            if(height<=0 || age<0 || brightness<=0)return;
+            bool firstWarning=king.phase==HuntPhase.Windup && king.attacks==1;
+            if(king.phase==HuntPhase.Summon || firstWarning)
+            {
+                float t=firstWarning?HuntRound.RoyalSummonHold+age:age;
+                float fade=firstWarning?1-Mathf.SmoothStep(0,1,age/HuntRound.RoyalWindupHold):1;
+                CoronationLights(w.size,height,t,brightness*fade);
+            }
+            if(king.glassAt<0)return;
+            float flight=w.cueTime-king.glassAt;
+            if(flight<0 || flight>.88f)return;
+            // Each ember begins in the court, crosses the measured fracture and
+            // fans around the face into passthrough. Never pin particles to the eye.
+            var origin=new Vector3(king.glassPoint.x,king.glassPoint.y,0);
+            for(int i=0;i<6;i++)
+            {
+                float u=(flight-.015f*i)/.72f;
+                if(u<=0 || u>=1)continue;
+                float side=i%2==0?-1:1;
+                float fade=Mathf.Sin(Mathf.PI*u)*(1-u)*brightness;
+                for(int k=0;k<corePath.Length;k++)
+                {
+                    float p=Mathf.Max(0,u-.30f*(1-k/(float)(corePath.Length-1)));
+                    float curl=Mathf.Sin(p*(4.3f+i*.14f));
+                    corePath[k]=origin+height*new Vector3(
+                        side*(.46f+.095f*(i/2))*(1-Mathf.Pow(1-p,3)),
+                        curl*(.18f+.043f*i)-p*p*(.21f+.04f*i),
+                        .045f-p*(.34f+.06f*i));
+                }
+                Strip(corePath,height*.017f,Amber,fade*.75f);
+                Strip(corePath,height*.005f,Gold,fade);
+            }
+            for(int i=0;i<34;i++)
+            {
+                float life=(flight-.115f*Hash(i+6)) / (.49f+.22f*Hash(i+13));
+                if(life<=0 || life>=1)continue;
+                float angle=i*2.39996f;
+                var ray=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));
+                var direction=new Vector3(ray.x*(.48f+.55f*Hash(i+19)),ray.y*.58f,-.36f-.50f*Hash(i+41));
+                float tail=Mathf.Max(0,life-.095f);
+                Vector3 tip=origin+height*(Vector3.forward*.035f+direction*(life*(2-life))-Vector3.up*.42f*life*life);
+                Vector3 end=origin+height*(Vector3.forward*.035f+direction*(tail*(2-tail))-Vector3.up*.42f*tail*tail);
+                var tint=i%5==0?Lilac:Color.Lerp(Amber,Gold,Hash(i+21));
+                float light=brightness*(1-life)*(1-life);
+                float grain=.42f+.58f*Hash(i+81);
+                Line(end,tip,height*.008f*grain,Alpha(tint,light));
+                Glow(tip,height*.018f*grain,Alpha(tint,light*.76f));
+                Glow(tip,height*.005f*grain,Alpha(Pearl,light));
+            }
+        }
+
+        void CoronationLights(Vector2 size,float h,float t,float opacity)
+        {
+            if(opacity<=.004f)return;
+            var halo=new Vector3(0,.035f*h,.88f*h);
+            float width=Mathf.Min(.43f*size.x,.71f*h);
+            for(int side=-1;side<=1;side+=2)
+            {
+                // A pair of cold spectral flames climbs the sides of the aisle.
+                // Their gold cores curl inward towards the king's warm backlight.
+                for(int plume=0;plume<3;plume++)
+                {
+                    float lift=Mathf.SmoothStep(0,1,(t-.085f*plume)/.88f);
+                    if(lift<=0)continue;
+                    for(int k=0;k<corePath.Length;k++)
+                    {
+                        float u=k/(float)(corePath.Length-1)*lift;
+                        float turn=u*5.3f-t*1.9f+plume*1.7f;
+                        float sway=Mathf.Sin(turn)*Mathf.Sin(Mathf.PI*u);
+                        corePath[k]=halo+new Vector3(
+                            side*(width*(.92f-.31f*u*u)+h*(.093f*sway+.033f*(plume-1))),
+                            h*(-.55f+(.97f+.05f*plume)*u),
+                            h*(.45f-.34f*u+.072f*Mathf.Cos(turn)));
+                    }
+                    Color ink=plume==1?Gold:Color.Lerp(Lilac,Amber,.25f);
+                    Strip(corePath,h*.046f,ink,opacity*lift*.38f);
+                    Strip(corePath,h*.010f,ink,opacity*lift*.74f);
+                }
+            }
+            for(int i=0;i<9;i++)
+            {
+                // Lights kindle in symmetric pairs up the arch. Once the king
+                // reaches his mark the flames settle into points of a coronet.
+                float angle=.12f*Mathf.PI+i*.76f*Mathf.PI/8;
+                float age=t-.11f*(4-Mathf.Abs(i-4));
+                float ignite=Mathf.SmoothStep(0,1,age/.32f);
+                if(ignite<=0)continue;
+                float draw=Mathf.SmoothStep(0,1,(age-.05f)/.72f);
+                Vector3 ray=new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0);
+                Vector3 seat=halo+new Vector3(ray.x*width,ray.y*.47f*h,0);
+                var spark=seat+new Vector3(ray.x*.18f*h*(1-draw),-.62f*h*(1-draw),.97f*h*(1-draw));
+                float fire=opacity*ignite;
+                float flutter=.88f+.12f*Mathf.Sin(9*t+1.9f*i);
+                var crownTip=spark+ray*h*(i%2==0?.125f:.074f)*flutter;
+                var flank=new Vector3(-ray.y,ray.x,0)*.035f*h;
+                Glow(spark,h*.105f*flutter,Alpha(Amber,.78f*fire));
+                Line(spark-flank,crownTip,h*.014f,Alpha(Gold,fire));
+                Line(crownTip,spark+flank,h*.011f,Alpha(Pearl,.86f*fire));
+                Glow(crownTip,h*.027f,Alpha(Pearl,.91f*fire));
+                if(i<8 && draw>.02f)
+                    Arc(halo,Vector3.right*width,Vector3.up*.47f*h,1,angle,.76f*Mathf.PI/8*draw,6,h*.008f,Alpha(Gold,.84f*fire*draw));
+                for(int k=0;k<3;k++)
+                {
+                    float u=Mathf.Repeat(age*.90f+k/3f+Hash(i),1);
+                    var mote=spark+new Vector3(Mathf.Sin(5*u+i)*.034f,.25f*u,-.11f*u)*h;
+                    Glow(mote,h*.016f*(1-u),Alpha(Gold,fire*(1-u)));
+                }
+            }
+        }
+
+        // The crown feeds the storm through the glass. Each warning ring and its
+        // descending bolt share the host's committed room-space impact point.
+        public void CrownStorm(GateWire w,HuntRound king)
+        {
+            if(!king.CastingStorm || king.phase!=HuntPhase.Charge)return;
+            float age=w.cueTime-king.phaseAt;
+            float h=HuntRound.RoyalHeight(w.size);
+            float flash=Mathf.Clamp01(w.flash);
+            var arch=new Vector3(-.27f*h,.34f*h,.14f*h);
+            for(int i=0;i<HuntRound.ThunderCount;i++)
+            {
+                float elapsed=age-HuntRound.StrikeTime(i);
+                if(elapsed<-.8f || elapsed>.42f)continue;
+                var mark=king.ThunderMark(w.size,i);
+                float side=i%2==0?-1:1;
+                var cloud=mark+new Vector3(side*(.12f+.024f*i),.58f+h*.48f,.035f);
+                if(elapsed<0)
+                {
+                    float u=1+elapsed/.8f;
+                    Seal(mark,Vector3.up,HuntRound.ThunderRadius*(1.3f-.3f*u),i+.3f*u,Gold,.25f+.66f*u,5);
+                    var lip=new Vector3(arch.x*1.1f,arch.y+.015f,-.006f);
+                    Line(arch,lip,.002f,Alpha(Lilac,u*.73f));
+                    for(int k=0;k<6;k++)
+                    {
+                        float phase=Mathf.Repeat(u*1.6f+k/6f,1);
+                        var spark=Vector3.Lerp(lip,cloud,phase)+Vector3.up*Mathf.Sin(Mathf.PI*phase)*.14f;
+                        Glow(spark,.009f*u,Alpha(Lilac,.7f*u));
+                    }
+                    continue;
+                }
+                float life=1-elapsed/.42f;
+                float energy=life*life*(.46f+.54f*flash);
+                Vector3 last=cloud;
+                float seed=i*31f+king.attacks*7f;
+                for(int j=1;j<=14;j++)
+                {
+                    float u=j/14f, envelope=Mathf.Sin(Mathf.PI*u);
+                    Vector3 tip=Vector3.Lerp(cloud,mark,u)+envelope*new Vector3(
+                        (Hash(seed+j)-.5f)*.14f,0,(Hash(seed+j*3)-.5f)*.054f);
+                    Line(last,tip,.013f*life,Alpha(Lilac,.55f*energy));
+                    Line(last,tip,.0042f*life,Alpha(Ice,energy));Line(last,tip,.0019f*life,Alpha(Pearl,energy));
+                    if(j==4 || j==8 || j==11)
+                    {
+                        var joint=tip+new Vector3(side*.047f,-.019f,-.012f);
+                        Line(tip,joint,.0025f*life,Alpha(Ice,energy));
+                        Line(joint,joint+new Vector3(side*.023f,-.080f,0),.0014f*life,Alpha(Lilac,energy));
+                    }
+                    last=tip;
+                }
+                Arc(mark,Vector3.right,Vector3.forward,.023f+(1-life)*.15f,0,Tau,28,.004f*life,Alpha(Gold,energy));
+                Burst(mark,elapsed,i*11,Lilac,.78f+flash*.35f);
+            }
+        }
+
         public void Wake(GateWire w,RogueEnemy e,float t)
         {
             var p=e.Position(t);
@@ -486,6 +758,20 @@ namespace BlackGate
             var f=w.forward.sqrMagnitude>.1f?w.forward.normalized:Vector3.forward;
             Basis(f,out var x,out var y);
             var centre=w.eye+f*.27f;
+            // A translucent peripheral hit pulse in the passthrough view. The centre stays clear.
+            float strength=(1-k)*(1-k)*Mathf.Clamp01(w.flash)*.82f;
+            for(int i=0;i<40;i++)
+            {
+                float a=i*Tau/40, b=(i+1)*Tau/40;
+                var left=x*Mathf.Cos(a)*1.18f+y*Mathf.Sin(a);
+                var right=x*Mathf.Cos(b)*1.18f+y*Mathf.Sin(b);
+                for(int ring=0;ring<4;ring++)
+                {
+                    float inner=.11f+ring*.038f+k*.015f, outer=inner+.038f;
+                    Quad(centre+left*inner,centre+right*inner,centre+right*outer,centre+left*outer,
+                        new Color(.96f,.024f,.085f,strength*(ring+1)*.24f),false);
+                }
+            }
             for(int i=0;i<6;i++)
             {
                 float a=i*Tau/6, b=a+.55f;

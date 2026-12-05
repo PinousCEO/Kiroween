@@ -1,0 +1,65 @@
+DON'T LOOK AWAY · 타이틀 화면 시안 01–20
+ImageGen 내장 도구로 각 번호를 별도로 생성했다. 입력 기준은 QA/RogueRun/arena-monitor.jpg이며, 왕관이나 해골 왕의 형태가 중요한 02·04·07·10·15번에는 QA/RogueRun/bone-king-at-glass.jpg도 포함했다. 제목은 Unity 프로젝트의 productName을 따랐다.
+
+공통 지시
+Use case: ui-mockup. Make one finished, distinct 16:9 landscape screenshot of the FIRST PLAYABLE TITLE MENU for the current PC + Quest mixed-reality Halloween spellcasting roguelike. Use the provided gameplay still as a material, lighting, palette, scale and architecture reference; recreate it from the fresh camera/design specified below. Actual game is a slightly eerie, playful third-person-quality Unity 3D world: simple modeled gray weathered limestone cloisters and bridge, slate blue dusk, iron lanterns with warm amber glass, plum and brass spell-card accents, charming ghosts, understated magic. Retain the existing game's level of rendering and tactile surfaces. Design a beautiful readable contemporary English title lockup reading exactly "DON'T LOOK AWAY" and ONE clearly actionable primary menu control reading exactly "START RUN". Take care with title design, readable at TV distance; make the title and control part of the composition. No menus with invented modes, no subtitles, no additional copy, no options list, no cursor, HUD, health, loading bars, selections of playable cards or advertisements. Full-bleed single normal monitor game image, no surrounding screen or outer room, no concept sheet, grids or numbers. No new visual universe, painterly epic fantasy concept art, gore or sci-fi terminals. Scene direction:
+
+01 · 등불 사이의 첫걸음
+Use the recognizable camera of the court directly. Lead-in along the lantern parapets, a tiny mint ghost half-hiding behind the second lantern. Strong compact ivory typographic identity dead center above the paving, the button low dead center. Quiet and confident first encounter.
+
+02 · 왕관의 그림자
+Low sunlight from a lantern throws the recognizable sprawling shadow of a skeletal king's jagged crown across flagstones; the unseen caster is just offscreen. Stage a bold large title at upper left on the dark wall, with a compact button beneath. Low horizon; environmental storytelling.
+
+03 · 떠오른 세 장의 주문
+Three chunky black-violet, gold-rimmed enchanted playing cards arc through the right foreground over a bridge; one makes a green ascending ribbon, one a violet spiral, one a restrained amber spark. Their faces use only three distinct icon sigils. Left aligned title/menu on darker empty masonry; actual title screen before the draft.
+
+04 · 아치 너머의 눈맞춤
+Through a close arch on the left one glimpses only the small ivory skull and pointed brass crown of the Bone King peeking over a far-right pillar. Lots of depth in colonnade. Rightward diagonal trajectory, title and button in open middle-left. Dry humor of being watched, not horror.
+
+05 · 문지기의 초롱
+A single iron oil lantern dominates left foreground, a small playful spectral face within its milky blue flame. Fine silhouette against hazy arcades and amber lights beyond; vertical title/menu axis on right. Material-rich but distinctly the same 3D game.
+
+06 · 바닥에 새겨진 제목
+Top-down three-quarter camera looking down onto court flagstones. Title as impressive monumental pale stone inlay in the flagstones between two rails, readable in screen space, a restrained warm spell circle enclosing start button near center below title. A few leaves and a tiny pumpkin anchor scale.
+
+07 · 금이 간 경계
+A localized hairline crack only in the far right third of an invisible glass picture plane, through which a single ivory skeletal hand curls gently. Behind is the actual calm courtyard. No monitor product or outside room. Balanced upper-left typography and button; uncanny threshold as game mechanic.
+
+08 · 등불 아래의 주문서
+An open spellbook rests on the right-hand stone balustrade at ordinary scale, large in close foreground, a single jade wisp hovers above a page of diagrams only. Behind, softly defocused real court and three warm windows. Title above a centered-left start button. Deliberate modest medieval craftsmanship.
+
+09 · 유령의 행렬
+Lateral camera view across a repeat of five stone pillars. A spaced procession of three little lantern-lit translucent ghosts passes between them, one peers backward. Broad upper dark masonry carries title, golden start button at lower middle. Wide visual rhythm, soft Halloween mischief.
+
+10 · 왕좌 없는 왕
+Bone King bust with jagged antique brass crown and tattered burgundy shoulder cloth sits small and far away, alone at the distant stair landing. Symmetrical long center aisle with a lot of negative space; restrained ivory title spanning upper center and a clear focused button below, stately and slightly menacing.
+
+11 · 탁자 위의 전장
+A carved stone strategy relief of the actual courtyard on a low workbench inside the court, oblique overhead view like a playable tactile diorama. Three modest brass markers ghost, pumpkin, crowned skull. Off-center title in spare dark area at right; Start as a real cut metal plaque. Materials and geometry shared with the arena.
+
+12 · 손안의 불씨
+First-person mage silhouette of a single subtle gloved hand at lower left, fingertips emitting three tiny embers that trail toward the courtyard central arch. No combat HUD. Title and start stacked to the right framed by arcade. Clear hand-magic identity, visual focus on fingertips and sign.
+
+13 · 호박등 보초
+A carved squash lantern tucked into lower right behind the parapet watches the empty court, lit from within in honey amber. Eye-level close oblique composition with generous quiet left side for bespoke title lettering and button. Spooky and warm, use weathered stone to restrain whimsy.
+
+14 · 안뜰의 문장
+An intimate graphic title screen: extreme close crop of a dark incised stone heraldic escutcheon mounted in an actual courtyard pier. Icon is a simple hand holding a wisp echoed by a crown in relief. Light from one lantern rakes the stone. Bespoke metal-inlaid title across plaque and button physically underneath. Textural, sparse, dimensional.
+
+15 · 물웅덩이에 비친 왕
+A shallow puddle between actual worn flagstones after rain reflects the moon, arcade and a pointed crown only, with a small drip ripple. Low camera at puddle's edge with warm lancet windows receding, no realism genre shift. Text in a quiet upper-right third, elegant button nearby.
+
+16 · 등불 끄는 유령
+Strong center-left hero view of a tiny inquisitive cool ghost blowing at an amber iron lantern on the actual court railing. Frozen before the flame goes out, believable contrasting local illumination. Close-profile silhouette, plum shadows. Right-side title and start as clear clean typographic stack.
+
+17 · 빈 액자 너머
+Clean, nearly frontal view through an empty antique rectangular brass frame propped on a courtyard balustrade; inside the frame a little wraith is slipping across its edge. Stone arches visibly continuous through and around it. Use lucid left title/right hero layout, narrow luminous focus ring on Start. No physical monitor or room.
+
+18 · 마법사의 소매와 카드
+Close foreground at the bottom: a spellcaster's unoccupied sleeve cuff and a fan of three worn magical cards resting on a parapet as though set down just now; a small wisp escaping one. Dusk court and bell window beyond. Balanced top-center logo, centered tactile CTA. Gentle subtle mystery.
+
+19 · 회랑 기둥의 포스터
+In-world screen composition: weathered plum cloth tournament pennant with bold cream embroidered game title hangs against left court pier; a compact brass start-button plaque below hangs on the same cord. Rest of frame shows the actual worn 3D lantern arcade in depth and distant floating green wisp. Asymmetric theatrical entrance.
+
+20 · 유령이 남긴 길
+Elevated diagonal view of the bridge with a thin broken serpentine trail of mint and amber embers guiding the eye from the lower left around a column into a slightly open arch. One modest white ghost glances back near its end. Hero title and button on right third of dark stone. Graceful drawn line of movement; unmistakable game menu.

@@ -75,8 +75,12 @@ PC 모의 플레이용 오른손은 Unity XR Hands 1.10.0의 Hand Visualizer 샘
 1. Unlit(해부 모형 느낌이 남음) → 전용 크리처 스캔/스컬프트
 2. Imitator(마네킹) → 플레이어 체형에 맞춘 전용 모델
 3. 면접실 남자의 발화에 맞는 입술·턱 연기 제작
-4. 합성 사운드 → 실제 녹음 폴리/보이스
+4. 구 면접실·시설 모드의 합성음을 녹음 폴리/보이스로 교체
 5. 모든 캐릭터 애니메이션 → 모션 캡처
 
 교체 방법: 같은 이름의 FBX/PNG 를 `BlackGate/Assets/BlackGate/Art/Characters/` 에 넣고
 `sh Tools/unity.sh BlackGate.EditorTools.GateAssets.Rebuild rebuild` 를 실행하면 머티리얼과 카탈로그가 다시 만들어집니다.
+
+## 로그라이크 전투 효과음
+
+게임은 `Resources/RogueFoley`의 47개 이벤트와 반복음 변주 18개를 사용한다. 종이·천·나무·유리·종은 Kenney, 유령 목소리는 qubodup, 번개와 영혼폭탄의 저음은 Gregor Quendel의 현장 녹음에서 편집했다. 클립별 피치·길이·겹침을 조정했다. 양쪽 플레이어에 원작자와 라이선스가 포함된다. [출처 및 라이선스](BlackGate/Assets/StreamingAssets/Halloween-Foley-Credits.txt)

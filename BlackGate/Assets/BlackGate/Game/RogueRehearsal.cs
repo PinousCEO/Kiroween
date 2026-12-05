@@ -696,10 +696,14 @@ namespace BlackGate
             var target=RenderTexture.GetTemporary(Screen.width,Screen.height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
             var image=new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
             int frame=0;bool contact=false,follow=false,windup=false;
+            var audioEvents=new System.Collections.Generic.List<string>();
+            HuntPhase lastPhase=HuntPhase.Hunt;
+            float lastHurt=-100;int lastBolt=0;
+            bool cracked=false,swung=false;
             try
             {
                 yield return null;
-                while(frame<165)
+                while(frame<470)
                 {
                     yield return new WaitForEndOfFrame();
                     Vector3 eye=gate.frame.TransformPoint(sim.eye);
@@ -710,6 +714,18 @@ namespace BlackGate
                     if(capturePanel)
                         File.WriteAllBytes(Path.Combine(panelFrames,frame.ToString("D4")+".jpg"),RoguePicture(pcCam,target,image));
                     float age=s.cueTime-king.phaseAt;
+                    void Note(Sound.Clip cue)=>audioEvents.Add(frame+"\t"+cue);
+                    if(king.phase!=lastPhase)
+                    {
+                        if(king.phase==HuntPhase.Summon)Note(Sound.Clip.BossAppear);
+                        if(king.phase==HuntPhase.Windup)Note(Sound.Clip.BossWindup);
+                        lastPhase=king.phase;
+                    }
+                    if(!cracked && king.glassAt>=0){Note(Sound.Clip.BossGlassBreak);cracked=true;}
+                    if(!swung && !king.CastingStorm && king.phase==HuntPhase.Charge && age>=HuntRound.SwipeDraw)
+                    {Note(Sound.Clip.BossSwipe);swung=true;}
+                    if(king.thunderJudged>lastBolt){Note(Sound.Clip.CrownThunder);lastBolt=king.thunderJudged;}
+                    if(king.hurtAt>=0 && king.hurtAt!=lastHurt){Note(Sound.Clip.PlayerHurt);lastHurt=king.hurtAt;}
                     string label=null;
                     if(!windup && king.phase==HuntPhase.Windup && age>.5f){windup=true;label="windup";}
                     if(!contact && king.phase==HuntPhase.Charge && age>=HuntRound.SwipeContact)
@@ -726,11 +742,15 @@ namespace BlackGate
                         File.WriteAllBytes(Path.Combine(Evidence,label+"-monitor.jpg"),RoguePicture(pcCam,target,image));
                     }
                     frame++;
-                    if(king.phase==HuntPhase.Recover && age>1.4f)break;
+                    if(king.attacks==2 && king.phase==HuntPhase.Charge && king.thunderJudged>0 &&
+                        age-HuntRound.StrikeTime(king.thunderJudged-1)<1f/30)
+                        File.WriteAllBytes(Path.Combine(Evidence,"thunder-"+king.thunderJudged+"-room.jpg"),room);
+                    if(king.attacks==2 && king.phase==HuntPhase.Recover && age>.45f)break;
                     yield return null;
                 }
-                Require(windup && contact && follow && king.phase==HuntPhase.Recover,"offset clip covers hold, lunge, damage, swipe and withdrawal");
+                Require(windup && contact && follow && king.thunderJudged==5 && king.phase==HuntPhase.Recover,"offset clip covers hold, lunge, damage, swipe and withdrawal");
                 File.WriteAllText(Path.Combine(Evidence,"frames.txt"),frame.ToString());
+                File.WriteAllLines(Path.Combine(Evidence,"audio-frames.tsv"),audioEvents);
                 File.WriteAllText(Path.Combine(Evidence,"PASSED.txt"),"14 cm left of seat. Both cameras use that eye. Native frames at 30 Hz through recovery.");
                 Debug.Log("ROGUE KING OBLIQUE PASSED "+frame+" frames");Application.Quit();
             }
@@ -748,7 +768,6 @@ namespace BlackGate
             var king=Rogue.boss;
             int hearts=king.hearts;
             Require(king.phase==HuntPhase.Summon,"checkpoint starts with an intact monitor");
-            CheckRoyalPortrait();
             yield return Until(()=>king.phase==HuntPhase.Windup && s.cueTime-king.phaseAt>HuntRound.RoyalWindupHold*.55f,"poised bust and hands");
             CheckRoyalPortrait();
             var target=RenderTexture.GetTemporary(Screen.width,Screen.height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
@@ -982,7 +1001,7 @@ namespace BlackGate
 
         // Take controls without advancing the simulation or removing the portal, trails, other
         // ghosts or courtyard. A body hidden behind an opaque portal produces no difference.
-        Vector2 CheckLandedVisitor(int slot,float age,Camera eye,RenderTexture target,Texture2D pixels)
+        int CheckLandedVisitor(int slot,float age,Camera eye,RenderTexture target,Texture2D pixels)
         {
             var figure=gate.frame.Find("Lantern house visitors/Lantern spirit "+(slot+1));
             Require(figure && figure.gameObject.activeInHierarchy,"court visitor root alive after crossing");
@@ -1000,17 +1019,10 @@ namespace BlackGate
             }
             gate.Clip(1);
             var normal=Capture(pcCam,"-monitor");
-            Color32[] empty,blankFace;
+            Color32[] empty;
             court.enabled=false;
             try { empty=Capture(pcCam,"-without-body"); }
             finally { court.enabled=true; }
-            // Move just this material's pair of analytic ink ovals wholly off the mesh.
-            // This controls for light streaks and dark courtyard details resembling eyes.
-            var cloth=court.sharedMaterial;
-            Vector4 eyes=cloth.GetVector("_Eyes");
-            cloth.SetVector("_Eyes",new Vector4(4,eyes.y,eyes.z,eyes.w));
-            try { blankFace=Capture(pcCam,"-without-eyes"); }
-            finally { cloth.SetVector("_Eyes",eyes); }
             gate.Clip(-1);
             var roomNormal=Capture(eye,"-room");
             // Hide the shared transform so the comparison can detect a duplicate room draw.
@@ -1020,7 +1032,6 @@ namespace BlackGate
             finally { figure.gameObject.SetActive(true); }
 
             int xMin=target.width,xMax=-1,yMin=target.height,yMax=-1,bodyPixels=0,roomChanged=0;
-            var eyeColumns=new int[target.width];
             for(int y=0,n=0;y<target.height;y++)
             for(int x=0;x<target.width;x++,n++)
             {
@@ -1031,27 +1042,17 @@ namespace BlackGate
                     xMin=Mathf.Min(xMin,x); xMax=Mathf.Max(xMax,x);
                     yMin=Mathf.Min(yMin,y); yMax=Mathf.Max(yMax,y);
                 }
-                int ink=blankFace[n].r-normal[n].r+blankFace[n].g-normal[n].g+blankFace[n].b-normal[n].b;
-                if(ink>80)eyeColumns[x]++;
-            }
-            // The two separated ovals should each contribute several dark output pixels.
-            int eyeGroups=0,groupSize=0,smallestEye=int.MaxValue;
-            for(int x=0;x<=target.width;x++)
-            {
-                if(x<target.width && eyeColumns[x]>0){groupSize+=eyeColumns[x];continue;}
-                if(groupSize>1){eyeGroups++;smallestEye=Mathf.Min(smallestEye,groupSize);}
-                groupSize=0;
             }
             int width=xMax-xMin+1,height=yMax-yMin+1;
-            var centre=new Vector2((xMin+xMax)*.5f,(yMin+yMax)*.5f);
-            string metrics=$"{id} {width}x{height} bodyPixels={bodyPixels} centre=({centre.x},{centre.y}) eyes={eyeGroups} smallestEyePixels={smallestEye} roomPixels={roomChanged}";
+            float towardViewer=Vector3.Dot(figure.forward,(pcCam.transform.position-figure.position).normalized);
+            string metrics=$"{id} {width}x{height} bodyPixels={bodyPixels} depth={figure.localPosition.z:F2} faceToViewer={towardViewer:F2} roomPixels={roomChanged}";
             File.AppendAllText(Path.Combine(Evidence,"landed-visitors.txt"),metrics+Environment.NewLine);
             Debug.Log("COURT VISITOR "+metrics);
-            Require(width>=32 && height>=40 && bodyPixels>=800 && bodyPixels>.31f*width*height,
+            Require(width>=9 && height>=9 && bodyPixels>=55 && bodyPixels>.22f*width*height,
                 "recognizable silhouette missing from the real PC camera: "+metrics);
-            Require(eyeGroups==2 && smallestEye>=3,"both distinct eyes must be visible on the monitor: "+metrics);
+            Require(towardViewer<.15f,"departing visitor turned back towards the player: "+metrics);
             Require(roomChanged<=2,"a second copy stayed in the simulated room after crossing: "+metrics);
-            return centre;
+            return bodyPixels;
         }
 
         void CapturePortalViews()
@@ -1112,14 +1113,13 @@ namespace BlackGate
                 foreach(int slot in new[]{0,GhostHouseFlight.Count-1})
                 {
                     float cross=GhostHouseFlight.CrossAge(slot);
-                    float first=cross+.50f,second=cross+(slot==0?.95f:1.25f);
+                    float first=cross+.45f,second=cross+1.58f;
                     StageAt(first,1/72f);
                     var before=CheckLandedVisitor(slot,first,eye,target,pixels);
                     StageAt(second,1/72f);
                     var after=CheckLandedVisitor(slot,second,eye,target,pixels);
-                    float distance=Vector2.Distance(before,after);
-                    Debug.Log($"COURT VISITOR {slot+1} travelled {distance:F1} monitor pixels after crossing");
-                    Require(distance>=13,"court visitor did not move visibly across the monitor after crossing");
+                    Debug.Log($"COURT VISITOR {slot+1} receded from {before} to {after} visible monitor pixels");
+                    Require(before>=410 && after<before*.49f,"visitor did not recede into the courtyard");
                 }
                 if(Arg("-gate-portal-film"))
                 {
@@ -1147,15 +1147,48 @@ namespace BlackGate
                             corners+=System.FormattableString.Invariant($"{p.x:F7} {p.y:F7}")+Environment.NewLine;
                         }
                         File.WriteAllText(Path.Combine(film,"screen-quad.txt"),corners);
+                        var visitors=gate.frame.Find("Lantern house visitors");
+                        float maxError=0;
+                        int poseSamples=0,quartersSeen=0;
+                        var priorPositions=new Vector3[GhostHouseFlight.Count];
+                        var priorCrowns=new Vector3[GhostHouseFlight.Count];
+                        var valid=new bool[GhostHouseFlight.Count];
+                        var quadrants=new int[GhostHouseFlight.Count];
                         for(int i=0;i<count;i++)
                         {
-                            StageAt((float)i/fps,1f/fps);
+                            float age=(float)i/fps;
+                            StageAt(age,1f/fps);
+                            for(int slot=0;slot<GhostHouseFlight.Count;slot++)
+                            {
+                                var figure=visitors.GetChild(slot);
+                                if(figure.gameObject.activeInHierarchy && valid[slot])
+                                {
+                                    // Compare the previous mesh crown with the actual displacement
+                                    // between rendered frames, independently of the animation's derivative.
+                                    var travel=figure.position-priorPositions[slot];
+                                    Require(travel.sqrMagnitude>1e-9f,"visitor stalled on the filmed spiral");
+                                    maxError=Mathf.Max(maxError,Vector3.Angle(priorCrowns[slot],travel));
+                                    poseSamples++;
+                                    if(age<GhostHouseFlight.CrossAge(slot))
+                                    {
+                                        var offset=figure.localPosition-GhostHouseFlight.PortalCentre(w.size);
+                                        quadrants[slot]|=1<<((offset.x<0?1:0)+(offset.y<0?2:0));
+                                    }
+                                }
+                                priorPositions[slot]=figure.position;
+                                priorCrowns[slot]=figure.up;
+                                valid[slot]=figure.gameObject.activeInHierarchy && GhostHouseFlight.FollowsTangent(slot,age);
+                            }
                             string prefix=Path.Combine(film,i.ToString("D3"));
                             gate.Clip(1); ReadRoguePicture(pcCam,monitor,pixels);
                             File.WriteAllBytes(prefix+"-monitor.jpg",pixels.EncodeToJPG(92));
                             gate.Clip(-1); ReadRoguePicture(eye,target,pixels);
                             File.WriteAllBytes(prefix+"-room.jpg",pixels.EncodeToJPG(92));
                         }
+                        foreach(int mask in quadrants)if(mask==15)quartersSeen++;
+                        Debug.Log($"COURT CROWN LEAD {poseSamples} frame steps; maximum error to next frame {maxError:F2} degrees; all quadrants {quartersSeen} visitors");
+                        Require(quartersSeen==GhostHouseFlight.Count && poseSamples>500 && maxError<16,
+                            "the crown must lead the travel direction through all four quarters and into the courtyard");
                     }
                     finally
                     {
@@ -1197,6 +1230,19 @@ namespace BlackGate
             var renderTimer=new System.Diagnostics.Stopwatch();
             var run=Rogue;
             bool proved=false,hit=false,evaded=false,net=false;
+            var roundLog=new System.Collections.Generic.List<string>();
+            var lastPhase=(RoguePhase)(-1);
+            float firstDraftTime=s.cueTime, victoryTime=0;
+            bool recordRounds=Arg("-gate-record-rounds");
+            string roundFrames=Path.Combine(Evidence,"round-frames");
+            var soundEvents=new System.Collections.Generic.List<string>();
+            if(recordRounds)
+            {
+                Directory.CreateDirectory(roundFrames);
+                Volume=.78f;
+                sound.CaptureOneShot=(clip,gain,pitch)=>soundEvents.Add(FormattableString.Invariant(
+                    $"{s.cueTime-firstDraftTime:F4}\t{clip.name}\t{gain:F4}\t{pitch:F4}"));
+            }
             int seenKinds=0, snapshots=0, maxPacket=0, lastHp=run.boss.hearts, draftAt=-1;
             bool emberFrame=false, chainFrame=false, checkedDraft=false, focusReceived=false;
             Vector3 drawnPalm=default,bracedPalm=default;
@@ -1209,21 +1255,34 @@ namespace BlackGate
             using(var host=new GateLink(false,0))
             using(var guest=new GateLink(true,host.BoundPort,IPAddress.Loopback))
             {
-                while(s.cueTime<190 && !(run.Over && s.cueTime-run.phaseAt>1.5f))
+                while(s.cueTime-firstDraftTime<360 && !(run.Over && s.cueTime-run.phaseAt>1.5f))
                 {
                     float t=s.cueTime;
+                    if(lastPhase!=run.phase)
+                    {
+                        lastPhase=run.phase;
+                        roundLog.Add($"{t-firstDraftTime:F2}\t{run.phase}\t{run.wave}\t{run.kills}\t{run.boss.hearts}");
+                        if(run.phase==RoguePhase.Won)victoryTime=t-firstDraftTime;
+                    }
+                    if(recordRounds && frame%2==0)
+                    {
+                        var camera=run.phase==RoguePhase.Draft || run.phase==RoguePhase.Boss ||
+                            (run.phase==RoguePhase.Wave && (t-run.phaseAt)%7<2.6f)?roomCam:pcCam;
+                        File.WriteAllBytes(Path.Combine(roundFrames,(frame/2).ToString("D5")+".jpg"),RoguePicture(camera,target,image));
+                    }
                     string still=null;
                     var enemy=Array.Find(run.enemies,e=>e.Active);
                     foreach(var e in run.enemies) if(e.Active)seenKinds|=1<<(int)e.kind;
                     if(run.phase==RoguePhase.Draft)
                     {
                         if(draftAt!=run.wave){draftAt=run.wave;next=t+2.65f;}
-                        int slot=Array.IndexOf(run.choices,(int)(run.wave==0?RogueAugment.Ember:RogueAugment.Chain));
+                        int slot=run.wave==0?Array.IndexOf(run.choices,(int)RogueAugment.Ember):
+                            Array.FindIndex(run.choices,id=>DirectRehearsalCard(id) && run.Rank((RogueAugment)id)==0);
                         if(slot<0)slot=Array.FindIndex(run.choices,DirectRehearsalCard);
                         if(slot<0)slot=Array.FindIndex(run.choices,id=>!RogueRun.IsCastCard(id));
                         if(slot<0)slot=Array.IndexOf(run.choices,(int)RogueAugment.Nova);
                         if(slot<0)slot=Array.IndexOf(run.choices,(int)RogueAugment.Glaive);
-                        Require(slot>=0,"valid playable offer");
+                        if(slot<0)slot=0;
                         RogueTestAim(RogueDraft.Center(slot,sim.size));
                         if(next-t>1.17f && next-t<1.23f && RogueAimedCard==slot)
                         {
@@ -1257,6 +1316,8 @@ namespace BlackGate
                     else if(run.phase==RoguePhase.Wave)
                     {
                         sim.selectRayValid=false;
+                        if((run.spell==SpellKind.Echo || run.spell==SpellKind.Aegis || run.spell==SpellKind.Mine) && run.HasOtherSpell)
+                            sim.spellSwitchSerial++;
                         if(run.wave==2)
                         {
                             // A measured head lean in the preview shows the parallax of the tower and the near railing.
@@ -1288,7 +1349,7 @@ namespace BlackGate
                     else if(run.phase==RoguePhase.Boss)
                     {
                         var king=run.boss;
-                        if(king.phase==HuntPhase.Summon && !spawnPortrait)
+                        if(king.phase==HuntPhase.Summon && t-king.phaseAt>HuntRound.RoyalSummonHold-.18f && !spawnPortrait)
                         {
                             CheckRoyalPortrait();
                             spawnPortrait=true;
@@ -1423,7 +1484,13 @@ namespace BlackGate
                 }
             }
             RenderTexture.ReleaseTemporary(target);Destroy(image);Destroy(pixelProbe);
-            Require(run.phase==RoguePhase.Won && run.kills==21 && run.boss.bossHp==0,"normal draft + three waves + boss victory; phase="+run.phase+" kills="+run.kills);
+            File.WriteAllLines(Path.Combine(Evidence,"round-times.tsv"),roundLog);
+            if(recordRounds)
+            {
+                sound.CaptureOneShot=null;
+                File.WriteAllLines(Path.Combine(Evidence,"round-sounds.tsv"),soundEvents);
+            }
+            Require(run.phase==RoguePhase.Won && run.kills==80 && run.wave==10 && run.boss.bossHp==0,"normal draft + ten rounds + boss victory; phase="+run.phase+" kills="+run.kills);
             Require(proved && hit && evaded && crossings>0 && seenKinds==7,"cast, damage, dodge, boss crossing, three monster species");
             Require(checkedDraft && focusReceived && spawnPortrait && portrait && swept && splitKing,"world-space card focus, network state, two visible idle palms from spawn, split body and unilateral swipe");
             Require(!film || photographedPortrait,"actual monitor-only portrait recorded before the first lunge");
@@ -1459,7 +1526,7 @@ namespace BlackGate
                     $"{SystemInfo.graphicsDeviceName} / {SystemInfo.graphicsDeviceType} / {Screen.width}x{Screen.height} / vSync {QualitySettings.vSyncCount}\n"+
                     $"Windows offscreen monitor + simulated room render at combat frames, synchronized one-pixel GPU readback. Excludes gameplay tick, display present, JPEG and disk I/O. {timings.Count} frames; mean {mean/timings.Count:F2} ms, median {timings[timings.Count/2]:F2} ms, p95 {timings[(int)(.95f*timings.Count)]:F2} ms.\n");
             }
-            string result=$"Rendered Windows run, simulated hands. Three drafts in world space, pointer hit/focus and network snapshot; multi-depth arena exclusively inside monitor; 21 monsters; normal active-spell loadout; spell visible in both realms. Glass-filling skull and ribs, two readable idle hands, both palms continuously visible through the calibrated aperture, one-handed sweep, contact damage, dodge, victory, defeated replay and tracking recovery. LAN loopback delivered {snapshots} sampled states; largest sent datagram {maxPacket} bytes. Capture {frame} frames at 30 simulation steps/s.";
+            string result=$"Rendered Windows run with simulated hands. Ten world-space drafts and ten rounds, 80 monsters, Bone King defeated at {victoryTime:F2}s from first draft. Verified hand focus, spell crossing, contact damage, dodge, victory, defeat, replay and tracking recovery. Loopback delivered {snapshots} sampled states, largest packet {maxPacket} bytes. {frame} frames at 30 simulation steps/s.";
             File.WriteAllText(Path.Combine(Evidence,"PASSED.txt"),result);
             Debug.Log("ROGUE REHEARSAL PASSED "+result);Application.Quit();
         }

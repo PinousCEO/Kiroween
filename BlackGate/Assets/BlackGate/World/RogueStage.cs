@@ -226,12 +226,14 @@ namespace BlackGate
             {
                 var pose=w.paused ? run.boss : run.boss.PresentedRoyal(w.size,t);
                 king.ApplyHunt(w,pose); shards.Apply(w,pose,false);
+                ribbons.RoyalEntrance(w,pose); ribbons.CrownStorm(w,pose);
             }
             else
             {
                 king.Hide(); shards.Hide();
-                if(run.boss!=null)ribbons.Hurt(w,t-run.boss.hurtAt);
+
             }
+            if(run.boss!=null)ribbons.Hurt(w,t-run.boss.hurtAt);
             ribbons.Draw(w);
         }
 

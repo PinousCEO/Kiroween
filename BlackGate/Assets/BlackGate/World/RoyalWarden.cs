@@ -17,7 +17,7 @@ namespace BlackGate
         static readonly Quaternion LowGuard=HandFacing(new Vector3(.48f,-.43f,.69f),new Vector3(.63f,.14f,-.74f));
         // Monitor-space orientations keep the fan of metacarpals in silhouette as the
         // chest twists. Fingers lead past the left bezel, then rake down past the sill.
-        static readonly Quaternion RaisedHand=HandFacing(new Vector3(-.45f,.82f,.12f),new Vector3(.58f,.22f,-.78f));
+        static readonly Quaternion RaisedHand=HandFacing(new Vector3(-.75f,.30f,.18f),new Vector3(.20f,.12f,-.94f));
         static readonly Quaternion ContactHand=HandFacing(new Vector3(.82f,.34f,-.11f),new Vector3(.19f,-.05f,-1));
         static readonly Quaternion ReleasedHand=HandFacing(new Vector3(.44f,-.84f,-.25f),new Vector3(.22f,.12f,-.94f));
         readonly List<Mesh> uniqueMeshes=new List<Mesh>();
@@ -98,9 +98,16 @@ namespace BlackGate
             var facing=h.RoyalFacing(w.size,t,w.eye);
             float recoil=Mathf.Exp(-Mathf.Max(0,t-h.counterAt)*7);
             float fade=h.Over?1-Ease(.16f,.85f,age):1;
-            float drawArms=charge?Ease(.035f,HuntRound.SwipeDraw,age):recover?1-Ease(.04f,.66f,h.RoyalRecoveryAge(t)):0;
+            float drawArms=charge?Ease(HuntRound.LiftBegin,HuntRound.LiftPeak,age):recover?1-Ease(.04f,.66f,h.RoyalRecoveryAge(t)):0;
             float idle=Mathf.Sin(t*2.15f);
+            float salute=h.phase==HuntPhase.Summon?Mathf.Sin(Mathf.PI*Ease(.12f,1.5f,age)):0;
+            float brace=h.phase==HuntPhase.Windup?Mathf.Sin(Mathf.PI*Ease(.02f,HuntRound.RoyalWindupHold,age)):0;
             surface.SetFloat("_Hit",recoil*.85f);
+            float fire=h.phase==HuntPhase.Summon?Ease(.06f,1.16f,age):
+                h.phase==HuntPhase.Windup && h.attacks==1?1-Ease(0,HuntRound.RoyalWindupHold,age):0;
+            if(h.glassAt>=0 && t>=h.glassAt)
+                fire=Mathf.Max(fire,1-Ease(0,.42f,t-h.glassAt));
+            surface.SetFloat("_Firelight",fire*Mathf.Clamp01(w.intensity)*Mathf.Lerp(.52f,1,Mathf.Clamp01(w.flash)));
             for(int side=0;side<rigs.Length;side++)
             {
                 var r=rigs[side];if(r==null)continue;
@@ -110,7 +117,7 @@ namespace BlackGate
                 r.root.localPosition=at;r.root.localScale=Vector3.one*(Mathf.Max(.001f,fade)*HuntRound.RoyalScale(w.size));
                 r.root.localRotation=facing;
                 r.body.localRotation=h.RoyalChest(t);r.neck.localRotation=h.RoyalNeck(t);
-                r.jaw.localRotation=Quaternion.Euler(2+idle+5*cock+30*leap-13*swing,0,0);
+                r.jaw.localRotation=Quaternion.Euler(2+idle+13*salute+10*brace+5*cock+30*leap-13*swing,0,0);
                 r.mantle.localRotation=Quaternion.Euler(-1-15*leap+6*swing,3*cock-6*swing,-idle);
                 for(int i=0;i<2;i++)
                 {
@@ -118,7 +125,9 @@ namespace BlackGate
                     var l=r.limbs[i];
                     // One hand hangs lower and hooks towards the ribs. The striking hand
                     // waits higher. Their bent elbows let the fingers clear the shoulders.
-                    Vector3 guard=i==0?new Vector3(.57f,.39f,.16f):new Vector3(-.63f,.035f,.17f);
+                    Vector3 guard=i==0?new Vector3(.53f,.37f,.16f):new Vector3(-.54f,.075f,.16f);
+                    guard+=i==0?new Vector3(-.15f*salute,.29f*salute+.085f*brace,-.14f*brace):
+                        new Vector3(.13f*salute,-.07f*salute,-.05f*brace);
                     guard.y+=idle*(i==0?.011f:-.008f);
                     Quaternion chest=facing*r.body.localRotation;
                     float glassDepth=.46f+(chest*guard).z;

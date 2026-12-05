@@ -27,41 +27,6 @@ namespace BlackGate
                 orb.localScale = new Vector3(r, r, r * .31f);
             }
 
-            var stock = kit.Own(new Material(kit.Shader("BlackGate/Screen")));
-            stock.mainTexture = Texture2D.whiteTexture;
-            stock.SetColor("_Color", new Color(.85f, .77f, .63f));
-            kit.Panel(root, "Ivory inscription", new Vector3(0, -.246f, -.0035f),
-                Quaternion.identity, new Vector2(.916f, .64f), stock, Realm.RoomLayer, Realm.RoomLight);
-
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            var ink = new Color32(53, 35, 58, 255);
-            Label("CONJURATION", .585f, .72f, .079f, new Color32(236, 211, 162, 255), font, false);
-            Label(RogueRun.CardName((int)RogueAugment.Echo), -.046f, .827f, .128f, ink, font, true);
-            Label("Pinch a bomb.\nAim, then release.", -.261f, .815f, .217f, ink, font, false);
-            Label(RogueRun.Cost(SpellKind.Echo) + " MP / THROW", -.485f, .67f, .068f, ink, font, true);
-        }
-
-        void Label(string value, float y, float width, float height, Color tint, Font font, bool bold)
-        {
-            var t = Kit.Node(root, "Inscription", new Vector3(0, y, -.0065f), Realm.RoomLayer);
-            var label = t.gameObject.AddComponent<TextMesh>();
-            label.font = font;
-            label.fontSize = 72;
-            label.characterSize = .014f;
-            label.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
-            label.anchor = TextAnchor.MiddleCenter;
-            label.alignment = TextAlignment.Center;
-            label.lineSpacing = .95f;
-            label.color = tint;
-            label.text = value;
-            var renderer = t.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = font.material;
-            renderer.renderingLayerMask = Realm.RoomLight;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            Vector3 extent = renderer.localBounds.size;
-            if (extent.x > .0001f && extent.y > .0001f)
-                t.localScale = Vector3.one * Mathf.Min(width / extent.x, height / extent.y);
         }
 
         public void Show(Transform slot)

@@ -93,7 +93,36 @@ namespace BlackGate
     [Serializable]
     public sealed partial class RogueRun
     {
-        public const int BossHealth = 6, WaveCount = 3;
+        public const int BossHealth = 6, MaxCardRank = 3;
+        readonly struct Round
+        {
+            public readonly string name;
+            public readonly int count, concurrency, group;
+            public readonly float gap;
+            public readonly RogueKind[] roster;
+            public Round(string name,int count,int concurrency,float gap,int group,params RogueKind[] roster)
+            {
+                this.name=name; this.count=count; this.concurrency=concurrency;
+                this.gap=gap; this.group=group; this.roster=roster;
+            }
+        }
+        const RogueKind Ghost=RogueKind.Ghost, Pumpkin=RogueKind.Pumpkin, Wraith=RogueKind.Wraith;
+        static readonly Round[] rounds={
+            new Round("Lantern Walk",   5,2,2.60f,3,Ghost,Ghost,Pumpkin),
+            new Round("Pumpkin Patch",  6,2,2.45f,3,Pumpkin,Ghost,Pumpkin,Ghost),
+            new Round("Veil Crossing",  7,3,2.20f,3,Ghost,Wraith,Ghost,Pumpkin),
+            new Round("Twin Lanterns",  8,3,2.17f,2,Ghost,Ghost,Wraith,Pumpkin),
+            new Round("Hearthlight",    7,2,2.36f,3,Ghost,Pumpkin,Ghost),
+            new Round("Witching Hour",  9,3,2.08f,3,Wraith,Ghost,Ghost,Pumpkin),
+            new Round("Harvest March",  9,3,2.10f,3,Pumpkin,Ghost,Pumpkin,Wraith),
+            new Round("Spirit Garden",  8,3,2.20f,3,Ghost,Wraith,Ghost,Ghost),
+            new Round("Midnight Bells",10,4,2.04f,2,Wraith,Ghost,Pumpkin,Ghost),
+            new Round("Royal Procession",11,4,1.99f,3,Pumpkin,Ghost,Wraith,Ghost)
+        };
+        public static int WaveCount => rounds.Length;
+        public static int EnemiesInRound(int number) => rounds[number-1].count;
+        public string RoundName => wave>=1 && wave<=WaveCount ? rounds[wave-1].name : "";
+        public int LanternTier => wave>=10?3:wave>=7?2:wave>=4?1:0;
         public RoguePhase phase;
         public int seed, wave, waveKills, waveGoal, kills, maxHearts = 4;
         public int roomReturns, swipesDodged;
@@ -127,21 +156,21 @@ namespace BlackGate
 
         // The first seven indices are also the card IDs in earlier network snapshots.
         static readonly Card[] cards = {
-            new Card("Cinder Bloom","Hit inside to vent fire into your room.",SpellKind.Ember,9),
-            new Card("Rime Needle","Land a hit to freeze a foe outside the glass.",SpellKind.Frost,7),
-            new Card("Chain Lightning","Arc between a room foe and a screen foe.",SpellKind.Chain,12),
+            new Card("Cinder Bloom","Hit inside. Burn foes outside.",SpellKind.Ember,9),
+            new Card("Rime Needle","Hit inside. Freeze a room foe.",SpellKind.Frost,7),
+            new Card("Chain Lightning","Chain hits across the glass.",SpellKind.Chain,12),
             new Card("Gravity Well","Pull escaped enemies back through the glass.",SpellKind.Recall,24),
-            new Card("Mana Spring","Gain 20 maximum mana and faster regeneration."),
+            new Card("Mana Spring","+20 max mana. Recharge faster."),
             new Card("Overcharge","Add one damage to direct hits."),
             new Card("Moon Ward","Gain a heart container and mend two hearts."),
-            new Card("Wraith Lance","Hook a room foe and drive it through the glass.",SpellKind.Lance,10),
-            new Card("Witchfire Fan","Sweep room foes back toward the monitor.",SpellKind.Fan,12),
-            new Card("Hollow Nova","Draw room foes through the glass. Burst inside.",SpellKind.Nova,15),
-            new Card("Soul Bombs","Three bombs orbit you. Grab one and throw it for a circular blast.",SpellKind.Echo,10),
-            new Card("Lantern Mine","Trap the glass. Pinch its fuse to blast both sides early.",SpellKind.Mine,14),
-            new Card("Soul Siphon","Harvest a heart. A room kill also strikes inside.",SpellKind.Leech,12),
-            new Card("Mirror Aegis","Block in your room. Reflect into the monitor.",SpellKind.Aegis,11),
-            new Card("Moon Glaive","Throw a crescent through the glass. Catch its return for mana.",SpellKind.Glaive,12)
+            new Card("Wraith Lance","Hook a foe through the glass.",SpellKind.Lance,10),
+            new Card("Witchfire Fan","Sweep room foes to the glass.",SpellKind.Fan,12),
+            new Card("Hollow Nova","Pull foes inside, then burst.",SpellKind.Nova,15),
+            new Card("Soul Bombs","Pinch a bomb. Throw to blast.",SpellKind.Echo,10),
+            new Card("Lantern Mine","Set a trap. Pinch to detonate.",SpellKind.Mine,14),
+            new Card("Soul Siphon","Drain life. Room kills arc inside.",SpellKind.Leech,12),
+            new Card("Mirror Aegis","Block outside. Reflect inside.",SpellKind.Aegis,11),
+            new Card("Moon Glaive","Cast a blade. Catch for mana.",SpellKind.Glaive,12)
         };
         public static int CardCount => cards.Length; // serialized ID span, including retired Gravity Well
         public static int DraftCount => CardCount-1;
@@ -233,7 +262,7 @@ namespace BlackGate
             for (int i = 0; i < CardCount; i++)
             {
                 if(wave==0 && CardSpell(i)==SpellKind.Bolt)continue;
-                if(!IsDraftCard(i))continue;
+                if(!IsDraftCard(i) || Rank((RogueAugment)i)>=MaxCardRank)continue;
                 pool[valid++]=i;
             }
             for (int i = valid - 1; i > 0; i--)
@@ -261,13 +290,18 @@ namespace BlackGate
                 choices[offered++]=pool[i];
                 hasPassive|=passive;
             }
+            // Always leave a path to a new colour, alongside repeat or passive offers.
+            bool FreshActive(int id)=>IsCastCard(id) && Rank((RogueAugment)id)==0;
+            if(!Array.Exists(choices,FreshActive))
+                for(int i=0;i<valid;i++)
+                    if(FreshActive(pool[i])){choices[choices.Length-1]=pool[i];break;}
         }
 
         public bool Choose(int slot, float t)
         {
             if (phase != RoguePhase.Draft || slot < 0 || slot >= choices.Length) return false;
             var card = (RogueAugment)OfferedCard(slot);
-            if((uint)card>=(uint)CardCount)return false;
+            if((uint)card>=(uint)CardCount || Rank(card)>=MaxCardRank || wave>=WaveCount)return false;
             choices[slot]=(int)card;
             pickedSlot=slot;
             if(ranks==null || ranks.Length<CardCount)Array.Resize(ref ranks,CardCount);
@@ -276,7 +310,12 @@ namespace BlackGate
             if (card == RogueAugment.Reservoir) maxMana += 20;
             if (card == RogueAugment.Ward) { maxHearts++; boss.hearts = Mathf.Min(maxHearts, boss.hearts + 2); }
             mana = Mathf.Min(maxMana, mana + 16 + (card == RogueAugment.Reservoir ? 20 : 0));
-            wave++; waveKills = 0; waveGoal = 3 + 2 * wave;
+            wave++; waveKills = 0; waveGoal = EnemiesInRound(wave);
+            if(wave==5 || wave==8)
+            {
+                boss.hearts=Mathf.Min(maxHearts,boss.hearts+1);
+                mana=maxMana;
+            }
             spawned = 0; nextSpawn = t + .28f; phaseAt = t; phase = RoguePhase.Wave;
             nextCast = t + .14f;
             return true;
@@ -287,7 +326,8 @@ namespace BlackGate
             e.repelled=e.leadLanding=false;
             e.landingSpell=SpellKind.Bolt;
             bool scout=spawned==0;
-            int lane = scout ? ((seed^wave)&1)*2 : spawned%3;
+            var round=rounds[wave-1];
+            int lane = scout ? ((seed^wave)&1)*2 : round.group==2 ? (spawned%2)*2 : spawned%3;
             float nx = (lane - 1) * .26f + Range(-.08f, .08f);
             float ny = Range(-.25f, .28f);
             Vector3 aperture = new Vector3(nx * head.size.x, ny * head.size.y, 0);
@@ -295,18 +335,22 @@ namespace BlackGate
             Vector3 entry = aperture + (aperture - head.eye) * (depth / Mathf.Max(.25f, -head.eye.z));
             entry.z = depth;
             e.seed = ++identity + (seed & 0x3fffff);
-            e.kind = (RogueKind)((spawned + (seed & 255) + wave) % 3);
-            e.maxHp = e.kind == RogueKind.Pumpkin ? 2 + (wave == 3 ? 1 : 0) : 1 + (wave == 3 ? 1 : 0);
+            e.kind = round.roster[(spawned+(seed&255))%round.roster.Length];
+            bool armored=wave>=6 && wave!=8 && !scout && spawned%4==2;
+            e.maxHp = (e.kind==RogueKind.Pumpkin?2:1)+(armored?1:0);
             e.hp = e.maxHp;
             e.radius = Mathf.Clamp(head.size.y * (e.kind == RogueKind.Pumpkin ? .15f : .125f), .027f, .085f);
             e.hitAt = -100;
             float approach = e.kind == RogueKind.Wraith ? 3.15f : e.kind == RogueKind.Pumpkin ? 5.2f : 4.4f;
-            if (e.kind==RogueKind.Wraith && wave>1 && spawned%2==0) approach=1.55f;
+            if (e.kind==RogueKind.Wraith && wave>=6 && spawned%2==0) approach=2.15f;
             if(scout)scoutId=e.seed;
-            float flight=scout ? 1.05f : approach + Range(0, .8f) - .22f * (wave - 1);
+            float flight=scout ? 1.05f : Mathf.Max(1.9f,approach+Range(0,.75f)-.06f*(wave-1));
             e.Path(RogueEnemyState.Inside, entry, aperture, t, flight);
             spawned++;
-            nextSpawn = t + (scout ? .72f : Range(.82f, 1.35f));
+            float gap=round.gap+Range(-.12f,.12f);
+            if(spawned%round.group==0)gap+=.52f;
+            else if(round.group==2)gap*=.65f;
+            nextSpawn=t+(scout?.82f:gap);
         }
 
         static bool WithinGlass(Vector3 point, Vector2 size)
@@ -435,7 +479,7 @@ namespace BlackGate
             {
                 e.Path(RogueEnemyState.Dead,p,p,t,.46f);
                 waveKills++; kills++;
-                mana = Mathf.Min(maxMana,mana+2);
+                mana = Mathf.Min(maxMana,mana+2+LanternTier);
                 return true;
             }
             else if (frost)
@@ -516,12 +560,13 @@ namespace BlackGate
 
         void Wave(float t, HeadSample head)
         {
-            foreach (var e in enemies)
+            for(int slot=0;slot<enemies.Length;slot++)
             {
+                var e=enemies[slot];
                 if (e.state==RogueEnemyState.Dead && t-e.at>=e.duration) e.state=RogueEnemyState.Empty;
                 if (e.state==RogueEnemyState.Empty)
                 {
-                    if (spawned<waveGoal && t>=nextSpawn) Spawn(e,t,head);
+                    if(slot<rounds[wave-1].concurrency && spawned<waveGoal && t>=nextSpawn) Spawn(e,t,head);
                     continue;
                 }
                 if (t-e.at<e.duration || e.state==RogueEnemyState.Dead) continue;
@@ -609,7 +654,22 @@ namespace BlackGate
                         boss.BreakGlass(head.size,t);
                     CheckMine(t,head.size);
                     if (Over) return;
-                    if(age >= HuntRound.SwipeContact && boss.judgedSwipe != boss.attacks)
+                    if(boss.CastingStorm)
+                    {
+                        while(boss.thunderJudged<HuntRound.ThunderCount && age>=HuntRound.StrikeTime(boss.thunderJudged))
+                        {
+                            int strike=boss.thunderJudged++;
+                            if(boss.judgedSwipe!=boss.attacks && boss.InThunderLane(head.size,strike,head.eye))
+                            {
+                                boss.judgedSwipe=boss.attacks;
+                                Hurt(t,head,boss.ThunderMark(head.size,strike));
+                                if(Over)return;
+                            }
+                        }
+                        if(boss.thunderJudged==HuntRound.ThunderCount && boss.judgedSwipe!=boss.attacks)
+                        { boss.judgedSwipe=boss.attacks; swipesDodged++; }
+                    }
+                    else if(age >= HuntRound.SwipeContact && boss.judgedSwipe != boss.attacks)
                     {
                         boss.judgedSwipe=boss.attacks;
                         Vector3 ward=head.eye+(boss.SwipeGuard(head.size)-boss.target);
@@ -617,7 +677,7 @@ namespace BlackGate
                         if(Vector3.Distance(ward,fist)<.108f)Hurt(t,head,fist);
                         else swipesDodged++;
                     }
-                    if (!Over && age>=HuntRound.SwipeEnd) boss.Change(HuntPhase.Recover,t);
+                    if (!Over && age>=boss.ChargeEnd) boss.Change(HuntPhase.Recover,t);
                     break;
                 case HuntPhase.Recover:
                     if (age>=2.15f) boss.Windup(head.eye,head.size,t);
@@ -844,7 +904,10 @@ namespace BlackGate
             if (run.phase==RoguePhase.Opening)
             {
                 bool remoteReady=!live || !head.reportsArenaReady || head.readyArenaSeed==run.seed;
-                if (run.AdvanceOpening(t,stage.RogueArenaReady && remoteReady,!ignore && (pick || Press(Key.Space))))
+                // If the Quest reports a stale seed (old APK), don't block forever:
+                // allow the opening to auto-advance after 1.5× its normal duration.
+                bool timedOut=!remoteReady && t-run.phaseAt>=RogueOpening.Duration*1.5f;
+                if (run.AdvanceOpening(t,stage.RogueArenaReady && remoteReady,(!ignore && (pick || Press(Key.Space))) || timedOut))
                     s.Touch();
                 return;
             }

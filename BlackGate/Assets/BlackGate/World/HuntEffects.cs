@@ -82,7 +82,7 @@ namespace BlackGate
 
         void ClawWake(HuntRound h,Vector2 size,float age)
         {
-            if(age<HuntRound.SwipeDraw || age>HuntRound.SwipeRelease+.035f)return;
+            if(h.CastingStorm || age<HuntRound.SwipeDraw || age>HuntRound.SwipeRelease+.035f)return;
             const int segments=9;
             var previous=h.SwipeHand(size,age);
             var previousEdge=previous;
@@ -105,7 +105,7 @@ namespace BlackGate
         {
             float hurt=t-h.hurtAt, age=t-h.phaseAt;
             bool hit=hurt>=0&&hurt<.30f;
-            bool threatened=h.phase==HuntPhase.Charge && age>=HuntRound.BurstDuration && age<HuntRound.SwipeContact;
+            bool threatened=!h.CastingStorm && h.phase==HuntPhase.Charge && age>=HuntRound.BurstDuration && age<HuntRound.SwipeContact;
             if(!hit && !threatened)return;
             float u=hit?hurt/.30f:Mathf.InverseLerp(HuntRound.BurstDuration,HuntRound.SwipeContact,age);
             var p=h.SwipeGuard(size)+Vector3.back*(hit?.012f*Mathf.Sin(u*Mathf.PI):0);

@@ -93,14 +93,19 @@ namespace BlackGate.EditorTools
             Require(run.roomReturns==1,"one completed physical return survives repeat ticks");
         }
 
-        static string PlaySeed(int seed, HashSet<int> discovered)
+        static string PlaySeed(int seed, HashSet<int> discovered,bool imperfectAim=false)
         {
             var run = RogueRun.Create(seed);
             var head = HeadSample.Simulated();
             string draftHistory = "";
-            for (int step = 0; step < 5000 && !run.Over; step++)
+            int chosen=0;
+            float elapsed=0;
+            float nextAim=0;
+            int attempts=0;
+            for (int step = 0; step < 7200 && !run.Over; step++)
             {
                 float t = step * .05f;
+                elapsed=t;
                 if (run.phase == RoguePhase.Draft)
                 {
                     int[] cards = run.choices;
@@ -109,11 +114,13 @@ namespace BlackGate.EditorTools
                     foreach (int card in cards)
                     {
                         Require(RogueRun.IsDraftCard(card),"invalid or retired draft offer");
+                        Require(run.Rank((RogueAugment)card)<RogueRun.MaxCardRank,"max rank offered again");
                         if(RogueRun.CardSpell(card)==SpellKind.Bolt)passives++;
                         discovered.Add(card);
                     }
                     if(run.wave==0)Require(Array.Exists(cards,RogueRun.MovesBetweenRealms),"opening offers an interactive boundary spell");
                     Require(passives<=(run.wave==0?0:1),"offer keeps at least two active choices");
+                    Require(Array.Exists(cards,id=>RogueRun.IsCastCard(id) && run.Rank((RogueAugment)id)==0),"no new active in draft");
                     draftHistory += string.Join(",",cards) + "|";
                     int slot = (seed + run.wave) % 3;
                     for(int offset=0;offset<3;offset++)
@@ -123,7 +130,11 @@ namespace BlackGate.EditorTools
                         if(kind!=SpellKind.Mine && kind!=SpellKind.Aegis)
                         {slot=candidate;break;}
                     }
+                    int beforeHearts=run.boss.hearts;
                     Require(run.Choose(slot,t) && !run.Choose(slot,t), "draft applied once");
+                    chosen++;
+                    Require(run.wave==chosen && run.waveGoal==RogueRun.EnemiesInRound(chosen),"round order and quota");
+                    if(chosen==5 || chosen==8)Require(run.mana==run.maxMana && run.boss.hearts>=Math.Min(run.maxHearts,beforeHearts+1),"rest round did not heal and refill");
                 }
                 if (run.phase == RoguePhase.Wave)
                 {
@@ -132,10 +143,20 @@ namespace BlackGate.EditorTools
                     foreach (var enemy in run.enemies)
                     {
                         if (!enemy.Active) continue;
+                        Require(enemy.maxHp<=3 && enemy.duration>0,"round produced an invalid enemy");
                         float d = (head.eye - enemy.Position(t)).sqrMagnitude;
                         if (d < nearest) { target = enemy; nearest = d; }
                     }
-                    if (target != null) ExerciseEquippedSpell(run, head, target.Position(t), t);
+                    if (target != null && (!imperfectAim || t>=nextAim))
+                    {
+                        Vector3 point=target.Position(t);
+                        if(imperfectAim)
+                        {
+                            nextAim=t+.76f;
+                            if(++attempts%5==0)point=head.eye+Vector3.up*2;
+                        }
+                        ExerciseEquippedSpell(run,head,point,t);
+                    }
                 }
                 else if (run.phase == RoguePhase.Boss)
                 {
@@ -146,8 +167,9 @@ namespace BlackGate.EditorTools
                 }
                 run.Step(t,.05f,head);
             }
-            Require(run.phase == RoguePhase.Won && run.kills == 21 && run.MonstersDefeated==22 && run.wave == RogueRun.WaveCount,
+            Require(chosen==10 && run.phase==RoguePhase.Won && run.kills==80 && run.MonstersDefeated==81 && run.wave==RogueRun.WaveCount,
                 "normal seeded run " + seed + " result " + run.phase + ", " + run.kills + " defeated");
+            Debug.Log($"TEN ROUND RUN seed={seed} imperfectAim={imperfectAim} instant drafts, simulated victory at {elapsed:F1}s, hearts={run.boss.hearts}");
             return draftHistory;
         }
 
@@ -172,6 +194,7 @@ namespace BlackGate.EditorTools
             VerifySwipe(false,.44f);
             VerifySwipe(false,.037f,true);
             VerifyRoyalBurst();
+            VerifyCrownStorm();
             VerifyBustCounter();
             VerifyDelayedBurst();
             VerifyRoyalReach();
@@ -184,6 +207,7 @@ namespace BlackGate.EditorTools
             for(int seed=730;seed<858 && (tested<12 || deck.Count<RogueRun.DraftCount);seed++,tested++)
                 sequences.Add(PlaySeed(seed,deck));
             Require(sequences.Count >= 8 && deck.Count == RogueRun.DraftCount && !deck.Contains((int)RogueAugment.Recall), "seeded deck diversity: "+deck.Count);
+            for(int seed=730;seed<734;seed++)PlaySeed(seed,deck,true);
             Debug.Log("ROGUE RULES PASSED: "+tested+" seeded full runs, repeat-seed replay, 14 draft cards, 11 active abilities, 3 passives, spell switching, impact timing and legacy IDs");
         }
 
@@ -557,7 +581,7 @@ namespace BlackGate.EditorTools
             int hearts=king.hearts;
             if(shield)run.aegisUntil=4;
             if(dodge)head.eye.x+=.21f;
-            for(int i=1;i*step<1.7f;i++)
+            for(int i=1;i*step<HuntRound.SwipeEnd+.45f;i++)
             {
                 float age=i*step;
                 run.Step(2+age,step,head);
@@ -582,8 +606,10 @@ namespace BlackGate.EditorTools
                 king.Windup(head.eye,head.size,HuntRound.RoyalSummonHold);
                 float launch=king.phaseAt+HuntRound.RoyalWindupHold;
                 var ready=king.BossPosition(head.size,launch-.001f);
-                Require(first.z>=0 && first.z<.14f && ready.z>=0 && ready.z<.14f &&
-                    Mathf.Abs(first.z-ready.z)<.035f,"bust starts and waits at the actual screen");
+                float height=HuntRound.RoyalHeight(head.size);
+                Require(first.z-ready.z>height*2 && ready.y-first.y>height*.7f &&
+                    Vector3.Distance(ready,HuntRound.RoyalAtGlass(head.size))<.001f,
+                    "the king rises out of the courtyard, then settles directly behind the glass");
                 king.Change(HuntPhase.Charge,launch);
                 var start=king.BossPosition(head.size,launch);
                 var emerged=king.BossPosition(head.size,launch+HuntRound.BurstDuration);
@@ -595,6 +621,30 @@ namespace BlackGate.EditorTools
                     "brow breaks through in under a quarter second while the ribcage anchor stays inside");
             }
             Debug.Log("ROGUE BUST BURST PASSED: near-glass hold and uninterrupted lunge across left, centre and right head poses");
+        }
+
+        internal static void VerifyCrownStorm()
+        {
+            foreach(bool sidestep in new[]{false,true})
+            {
+                var head=HeadSample.Simulated();
+                var run=RogueRun.Create(72);run.phase=RoguePhase.Boss;
+                var king=run.boss;king.attacks=1;king.Windup(head.eye,head.size,0);
+                king.Change(HuntPhase.Charge,1);
+                Require(king.CastingStorm,"second attack calls the storm");
+                if(sidestep)head.eye.x+=.23f;
+                int hearts=king.hearts;
+                for(int i=0;i<HuntRound.ThunderCount;i++)
+                {
+                    float due=1+HuntRound.StrikeTime(i);
+                    run.Step(due-.005f,.01f,head);
+                    Require(king.thunderJudged==i && king.ThunderMark(head.size,i).z<0,"warning precedes room strike");
+                    run.Step(due+.005f,.01f,head);run.Step(due+.006f,.001f,head);
+                    Require(king.thunderJudged==i+1 && king.hearts==hearts-(sidestep?0:1),"one shield loss per storm, five strikes");
+                }
+                run.Step(1+king.ChargeEnd+.01f,.02f,head);
+                Require(king.phase==HuntPhase.Recover && run.swipesDodged==(sidestep?1:0),"storm opens counter window");
+            }
         }
 
         static void VerifyBustCounter()

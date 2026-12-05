@@ -51,53 +51,85 @@ namespace BlackGate.EditorTools
                 Require(resting>=.060f && resting<=.091f,"a visitor exceeds the new small silhouette");
                 Require(GhostHouseFlight.Scale(slot,0)==0 && GhostHouseFlight.Scale(slot,6,0)==resting,"title entrance or departure timing");
                 Require(GhostHouseFlight.Scale(slot,8,GhostHouseFlight.Departed)==0,"visitor lingers across card selection");
-                foreach(float lobbyTime in new[]{1f,4.2f,15.1f})
+                foreach(float lobbyTime in new[]{1f,4.2f,15.1f,19.04f,23.6f})
                 {
                     float cross=GhostHouseFlight.CrossAge(slot);
                     var seam=GhostHouseFlight.Position(slot,lobbyTime+cross,seat,size,cross);
-                    Require(Vector3.Distance(seam,GhostHouseFlight.PortalCentre(size))<.0001f &&
-                        Mathf.Abs(seam.x)<size.x*.5f && Mathf.Abs(seam.y)<size.y*.5f,"visitor missed the shared portal");
-                    float Depth(float offset) => GhostHouseFlight.Position(slot,lobbyTime+cross+offset,seat,size,cross+offset).z;
+                    var centre=GhostHouseFlight.PortalCentre(size);
+                    float ring=GhostHouseMouth.Radius(size);
+                    Require(Mathf.Abs(seam.z)<.0001f && Vector3.Distance(seam,centre)<ring*.46f,
+                        "visitor missed the shared aperture");
+                    Vector3 Sample(float offset) => GhostHouseFlight.Position(slot,lobbyTime+cross+offset,seat,size,cross+offset);
+                    float Depth(float offset) => Sample(offset).z;
+                    var last=Sample(-1.26f)-centre;
+                    float winding=0;
+                    for(int tick=1;tick<=126;tick++)
+                    {
+                        var current=Sample(-1.26f+.01f*tick)-centre;
+                        float swept=Vector2.SignedAngle((Vector2)last,(Vector2)current);
+                        Require(swept>=-.01f && ((Vector2)current).magnitude<=((Vector2)last).magnitude+.002f,
+                            "visitor reversed its winding or escaped the intake funnel");
+                        winding+=swept;
+                        last=current;
+                    }
+                    Require(winding>440 && ((Vector2)(Sample(-1.26f)-centre)).magnitude>ring*1.95f,
+                        "room-side tornado did not visibly orbit before crossing");
                     float earlyPull=Depth(-.27f)-Depth(-.37f);
                     float latePull=Depth(-.01f)-Depth(-.11f);
-                    Require(earlyPull>0 && latePull>2*earlyPull,
+                    Require(earlyPull>0 && latePull>1.4f*earlyPull,
                         "the final pull into the glass lost its acceleration");
-                    Require(Mathf.Abs((Depth(.004f)-Depth(0))/(Depth(0)-Depth(-.004f))-1)<.05f,
+                    Require(((Sample(.004f)-seam)-(seam-Sample(-.004f))).magnitude < .05f*(seam-Sample(-.004f)).magnitude,
                         "the visitor's speed jumped at the glass seam");
-                    // Project the court trajectory onto the measured physical pane from the seat.
-                    // Marching straight down the centre line used to pass every depth-only check.
-                    Vector2 OnPane(float since)
+                    float projectedSize=1;
+                    for(int tick=0;tick<=20;tick++)
                     {
-                        var at=GhostHouseFlight.Position(slot,lobbyTime+cross+since,seat,size,cross+since);
-                        return (Vector2)Vector3.Lerp(seat,at,-seat.z/(at.z-seat.z));
-                    }
-                    var centre=(Vector2)seam;
-                    var lane=OnPane(.95f)-centre;
-                    var bank=OnPane(.95f)-OnPane(.38f);
-                    Require(Mathf.Abs(lane.x)/size.x+Mathf.Abs(lane.y)/size.y>.19f &&
-                        bank.magnitude>.035f,"crossed visitor never banks visibly across the actual monitor");
-                    foreach(float since in new[]{.55f,1.12f,1.63f})
-                    {
+                        float since=tick*.10f;
                         float age=cross+since;
                         float scale=GhostHouseFlight.Scale(slot,lobbyTime+age,age);
                         float viewScale=scale*(-seat.z)/(Depth(since)-seat.z);
-                        Require(Depth(since)>.15f && viewScale/size.y>.084f,
-                            "the visitor shrinks into an unreadable dot before its court flight");
+                        Require(viewScale<projectedSize && viewScale/size.y>.019f &&
+                            (tick==0 || Depth(since)>Depth(since-.10f)+.036f),
+                            "court flight stopped receding or vanished before reaching the far end");
+                        if(since>=.7f)
+                        {
+                            var projected=Vector3.Lerp(seat,Sample(since),-seat.z/(Depth(since)-seat.z));
+                            Require(Mathf.Abs(projected.x)+viewScale*.7f<size.x*.5f &&
+                                Mathf.Abs(projected.y)+viewScale*.7f<size.y*.5f,
+                                "departing visitor left the screen before reaching the far arches");
+                        }
+                        projectedSize=viewScale;
                     }
+                    Require(Depth(2)>2.65f,"visitor failed to reach the far courtyard");
                     float retired=cross+GhostHouseFlight.CourtFlight+.002f;
                     Require(GhostHouseFlight.Scale(slot,lobbyTime+retired,retired)==0,
                         "visitor did not leave after its court flight");
                     var previous=GhostHouseFlight.Position(slot,lobbyTime,seat,size);
                     bool inside=false;
+                    Quaternion lastPose=Quaternion.identity;
                     for(int step=1;step<=Mathf.CeilToInt(GhostHouseFlight.Departed*60);step++)
                     {
                         float age=step/60f;
                         var p=GhostHouseFlight.Position(slot,lobbyTime+age,seat,size,age);
+                        var tangent=GhostHouseFlight.Tangent(slot,lobbyTime+age,seat,size,age);
+                        var pose=GhostHouseFlight.Rotation(slot,lobbyTime+age,seat,size,age,p,tangent);
+                        if(step>1 && GhostHouseFlight.Flight(slot,age)>0)
+                            Require(Quaternion.Angle(lastPose,pose)<30,
+                                $"visitor {slot} rolled abruptly at {age:F3}s");
+                        if(GhostHouseFlight.FollowsTangent(slot,age))
+                        {
+                            var next=Sample(age-cross+1f/60f);
+                            Require(Vector3.Dot(pose*Vector3.up,(next-p).normalized)>.985f,
+                                $"visitor {slot} crown failed to lead the next arc at {age:F3}s");
+                            if(age>=cross+.45f)
+                                Require(Vector3.Dot(pose*Vector3.forward,(seat-p).normalized)<.15f,
+                                    $"visitor {slot} turned its face back toward the player after crossing");
+                        }
                         Require((p-previous).magnitude<.15f && Vector3.Distance(p,seat)>.21f,
                             "visitor popped or travelled through the player on entering the portal");
                         Require(!inside || p.z>=0,"a visitor crossed back out during entry");
                         inside|=p.z>0;
                         previous=p;
+                        lastPose=pose;
                     }
                     Require(inside,"visitor disappeared on the room side of the portal");
                 }

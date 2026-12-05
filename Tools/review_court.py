@@ -185,7 +185,7 @@ def main():
                 raise RuntimeError("Missing post-crossing visitor controls.")
             for measurement in measurements:
                 visitor = measurement.split()[0]
-                for control in ("monitor", "without-body", "without-eyes", "room", "room-without-body"):
+                for control in ("monitor", "without-body", "room", "room-without-body"):
                     frame = evidence / f"{visitor}-{control}.png"
                     if not frame.is_file() or not frame.stat().st_size:
                         raise RuntimeError(f"Missing post-crossing render control: {frame}")

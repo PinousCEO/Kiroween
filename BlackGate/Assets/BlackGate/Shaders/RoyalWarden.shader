@@ -3,6 +3,7 @@
     Properties
     {
         _Hit ("Counter spell", Range(0,1)) = 0
+        _Firelight ("Coronation fire", Range(0,1)) = 0
     }
     SubShader
     {
@@ -18,7 +19,7 @@
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             float4x4 _GateInverse;
-            float _GateSide,_Hit;
+            float _GateSide,_Hit,_Firelight;
             float4 _GateSize;
             struct A {float3 p:POSITION; float3 n:NORMAL; float4 tint:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID};
             struct V {float4 h:SV_POSITION; float3 world:TEXCOORD0; float3 n:TEXCOORD1; half4 tint:TEXCOORD2; float3 local:TEXCOORD3; UNITY_VERTEX_OUTPUT_STEREO};
@@ -73,6 +74,8 @@
                 lit+=shine*lerp(.015*bone*base,half3(.108,.099,.083)+.17*base,metal);
                 lit+=metal*pow(saturate(dot(n,hk)),46)*half3(.17,.21,.23);
                 lit+=rim*(base*.11+half3(.001,.003,.005));
+                half backlight=saturate(.72*abs(n.x)+.35*n.y+.48*n.z);
+                lit+=_Firelight*backlight*(base*.47+rim*.23+metal*.075)*half3(1,.42,.09);
                 return half4(lerp(lit,half3(1,.88,.64),_Hit*.76),1);
             }
             ENDHLSL
