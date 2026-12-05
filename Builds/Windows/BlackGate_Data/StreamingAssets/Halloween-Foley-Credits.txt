@@ -1,0 +1,19 @@
+Kiroween combat sound effects
+
+Impact Sounds and RPG Audio by Kenney (Kenney Vleugels).
+https://kenney.nl/assets/impact-sounds
+https://kenney.nl/assets/rpg-audio
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+Ghost Monster Voice Moaning & Growling by qubodup.
+https://opengameart.org/content/ghost-monster-voice-moaning-growling
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+Thunder / Lightning Ambience - Field Recording by Gregor Quendel.
+https://opengameart.org/content/thunder-lightning-ambience-field-recording
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+CrownThunder and BombBurst include excerpts of the thunder
+recording, trimmed, resampled, layered and mixed for short in-game impacts.
+
+The remaining cues combine edited pages, cloth, wood, glass, bells, voice
+and other foley. Source takes were cut, pitched, mixed and faded for gameplay.
